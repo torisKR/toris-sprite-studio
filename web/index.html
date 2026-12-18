@@ -336,7 +336,7 @@ function inspectPngFile(file){
   pngChecks.set(file,promise);return promise;
 }
 async function scanFolder(files){
-  const index=++catalog.index;previewQueue=[];thumbs.clear();selectedEntry=null;
+  const index=++catalog.index;previewQueue=[];thumbs.clear();setSelectedEntry(null);
   if(files.length>catalogLimits.files){
     $("gallery-folder").value="";
     catalog={index,entries:[],page:0,root:"",other:0,scanned:0,total:0,active:false,partial:"Selection exceeds 20,000 files. Choose a smaller output folder."};renderCatalog();return;
@@ -441,7 +441,12 @@ function renderInspector(entry){
   card.append(buttons,element("p",{class:"mini","data-assignment-state":"","role":"status"}));refreshAssignmentState();
   queuePreview({entry,cv:preview,key:catalogRender,focus:n});
 }
-let selectedEntry=null,focusVersion=0,filterTimer=0;
+let selectedEntry=null,selectionRevision=0,focusVersion=0,filterTimer=0;
+function setSelectedEntry(entry){
+  if(entry===selectedEntry)return;
+  selectedEntry=entry;
+  selectionRevision++;
+}
 const visibleButtons=new Map(),thumbs=new Map(),thumbLimit=128;
 const validPreview=task=>task?.key===catalogRender&&(!task.focus||task.focus===focusVersion)&&task.cv.isConnected&&$("gallery").open;
 function queuePreview(task){
@@ -455,7 +460,7 @@ function renderCatalog(){
   const pages=Math.ceil(rows.length/pageSize);catalog.page=Math.max(0,Math.min(catalog.page,pages-1));
   $("catalog-pager").hidden=pages<2;$("catalog-page").textContent="Page "+(catalog.page+1)+" / "+pages;$("catalog-prev").disabled=!catalog.page;$("catalog-next").disabled=catalog.page>=pages-1;
   const listed=rows.slice(catalog.page*pageSize,(catalog.page+1)*pageSize);
-  if(!listed.includes(selectedEntry))selectedEntry=listed[0]??null;
+  if(!listed.includes(selectedEntry))setSelectedEntry(listed[0]??null);
   const map=new Map();
   if(typeof IntersectionObserver==="function"&&$("gallery").open)catalogObserver=new IntersectionObserver(list=>{
     if(key!==catalogRender)return;
@@ -491,7 +496,7 @@ function renderCatalog(){
 function selectCatalog(entry){
   if(!entry||entry===selectedEntry)return;
   const before=visibleButtons.get(selectedEntry),after=visibleButtons.get(entry);before?.setAttribute("aria-pressed","false");if(before)before.parentElement.dataset.active="false";
-  selectedEntry=entry;after?.setAttribute("aria-pressed","true");if(after)after.parentElement.dataset.active="true";
+  setSelectedEntry(entry);after?.setAttribute("aria-pressed","true");if(after)after.parentElement.dataset.active="true";
   previewQueue=previewQueue.filter(task=>!task.focus);renderInspector(entry);
 }
 function previewCanvas(entry,img,focus){
@@ -547,8 +552,8 @@ async function activateCatalog(entry,i){
     $("mode").value="grid";$("cols").value=1;$("rows").value=1;$("used").value="";modeChanged();return;
   }
   if(activated)return;activated=true;refreshAssignmentState();$("catalog-action-error").textContent="";
-  const index=catalog.index,session=gallerySession,selection=focusVersion;
-  const current=()=>index===catalog.index&&session===gallerySession&&selection===focusVersion&&$("gallery").open;
+  const index=catalog.index,session=gallerySession,selection=selectionRevision;
+  const current=()=>index===catalog.index&&session===gallerySession&&selection===selectionRevision&&entry===selectedEntry&&$("gallery").open;
   try{
     const raw=entry.manifest?await readJson(entry.manifest):null,img=await readPng(entry.png);
     if(!current())return;
