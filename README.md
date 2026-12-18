@@ -1,0 +1,73 @@
+# Toris Sprite Studio
+
+[한국어 빠른 시작](docs/QUICKSTART.ko.md) · [Design notes](docs/DESIGN.md) · [Format & attribution](THIRD_PARTY.md)
+
+**Compare two sprite exports and decide how many poses to draw next.** Put last week's walk cycle beside today's candidate. Preview both, check exactly which frames exist, and set a target without mistaking repeated poses or empty atlas cells for new animation.
+
+The studio runs locally. It does not generate art, call a model, need an account, or upload your images.
+
+![Running studio showing six baseline walk frames, eight candidate frames and four empty target slots](docs/images/sprite-studio-desktop.png)
+
+## Try it in one minute
+
+Open [web/index.html](web/index.html) from a **downloaded** copy in a modern desktop browser. Opening the link on GitHub displays the source; open the local file to run the studio. The original Lantern Fox demo is ready to compare without installing Rust.
+
+1. Compare the **walk** in A (six poses) with the **walk** in B (eight poses). Look for the moving lantern in B.
+2. Set the review speed to **12 FPS** and your target to **12 frames**. B has eight frames, plays in about 0.67 seconds and needs four more to fill a one-second plan. Faster playback changes the time, not the number of poses.
+3. Load a local PNG and its matching component-row manifest on each side to compare your own two exports. Select the **same state** on each side. Without a manifest, describe the sheet's uniform grid and the number of cells actually used.
+4. Keep added sheets in the **Session shelf** and use **Use in A** / **Use in B** to switch revisions without selecting the same PNG again. Up to 16 sheets fit in the shelf, including the two demo entries. Refreshing or closing the tab clears the shelf; **Remove** does not delete a file.
+5. Click **Export plan** for a local JSON summary of the selected files, states, rates and frame counts. The plan includes filenames and any known project-relative gallery paths, but no pixels. It is a report, not a restorable project.
+
+## Find existing exports in a project folder
+
+Click **Browse folder** and select a project folder, or the parent that contains your projects. The picker gives the app only the files within that folder, including nested folders. The catalog lists each supported manifest's **named clip**, its relative paths, frame count and source FPS when present. Search and filter the results, then choose **Open in A** or **Open in B**. A previous baseline can stay open while you try different candidates.
+
+Automatic matching needs a component-row JSON with `frame_layout.rows` and a `game_input` reference to a static PNG in the manifest's folder or one of its subfolders. A manifest with unresolved PNG or unsupported/invalid data remains visible as an issue, rather than a guessed frame count. Unpaired PNGs are listed separately: **Open in A/B** opens the uniform-grid setup for the selected sheet. The gallery also lists GIF and WebP files as unsupported for playback. A generic filename cannot establish that a file came from sprite-gen, and APNG is rejected as a static sheet.
+
+The gallery is a session view of the **selected folder**, not a whole-computer scan or persistent catalog. Select a different folder to replace it, or use single-sheet import if your browser lacks folder-picking support. A scan is limited to 20,000 selected files, 20,000 catalog entries and 256 MiB of JSON/paired PNG validation reads. If a limit is reached, the gallery reports an incomplete or skipped scan; pick a narrower output folder.
+
+[See the folder gallery using synthetic fixtures](docs/images/sprite-studio-gallery.png).
+
+## Rust CLI
+
+Requires Rust 1.85 or later with Cargo. The CLI has no third-party crate dependencies; these commands do not contact a registry.
+
+```sh
+cargo test --locked --offline
+cargo run --locked --offline -- studio review.html
+```
+
+Open the resulting `review.html` locally. The command writes a **new** standalone file; it will not overwrite an existing one.
+
+To reproduce the demo's frame budget in a terminal (row numbers in the CLI start at **1**):
+
+```sh
+cargo run --locked --offline -- compare \
+  examples/lantern-fox/lantern-fox-a.png examples/lantern-fox/lantern-fox-b.png \
+  --old-grid 6x2 --old-row 2 --new-grid 8x2 --new-row 2 \
+  --fps 12 --target 12 --json
+```
+
+The expected result is a change of **+2 frames**, not +4: the other row contains a separate idle animation. The **four** is how far B is from the target. For files such as `walk1.png`, `walk2.png`, `walk10.png`, pass their folder to `inspect` instead. For every flag, run `cargo run --offline -- --help`.
+
+## What the numbers mean
+
+| Readout | Meaning | Not a claim about |
+|---|---|---|
+| Grid capacity | Number of cells in the chosen geometry | Which poses are unique or nonempty |
+| Clip length | Listed rectangles in this manifest state, numbered PNGs, or the used cells you specify | Whether the drawing or motion is good |
+| Target | Your desired frame count for the clip | A generator's maximum or the number of frames it will produce |
+| Duration at review FPS | Clip length divided by the chosen constant FPS | Original variable frame holds or engine timing |
+| Frames remaining | Target minus clip length, clamped to zero | New poses created by the studio |
+
+The browser shows pixels; the CLI inspects PNG **containers and dimensions** and compares counts. A successful CLI report is not an image-decoding or visual-quality test. The native CLI accepts static PNG sheets / PNG frame folders. For **named** component-row states, use the browser and its JSON import. Neither path executes a generator. This version compares two inputs at a time and does not keep a permanent catalog.
+
+## Why another sprite tool?
+
+[Aseprite](https://aseprite.org/docs/animation/) is where you draw and time an animation. [sprite-gen](https://github.com/aldegad/sprite-gen) can produce an atlas and curate candidates inside its own run. This independent studio starts **after export**: keep a known-good revision on A, try another source on B, and discuss a specific frame budget without installing either tool. A common name is not a universal format; see [compatibility](THIRD_PARTY.md).
+
+## Build on it
+
+The Rust library (`src/lib.rs`) owns grid arithmetic, ordering, PNG structure checks and report values. `src/main.rs` exposes those as a CLI. `web/index.html` is the self-contained interactive player; it does not require a local web server. [Contributing](CONTRIBUTING.md) explains how to propose a new adapter with a shareable fixture.
+
+[MIT](LICENSE) for this project's code and original demo. Imported artwork is not relicensed.
