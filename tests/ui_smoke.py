@@ -99,6 +99,30 @@ def run():
   expect(page.locator('.sheet').nth(0)).to_contain_text('pixel-project/first/run/ink.png');expect(page.locator('.sheet').nth(1)).to_contain_text('pixel-project/second/run/ink.png')
   with page.expect_download() as dl:page.locator('#export').click()
   dl.value.save_as(path);j=json.loads(path.read_text());assert j['assets'][1]['sheet_path']=='pixel-project/second/run/ink.png'
+  # Repainting the same selected asset during a debounced query is not a new selection.
+  page.get_by_role('button',name='Browse folder').click()
+  page.locator('#catalog-search').fill('first/run')
+  first_walk=page.get_by_role('button',name='Select walk · pixel-project/first/run/ink.png')
+  first_walk.click();expect(page.locator('.catalog-inspector .catalog-focus-hero canvas')).to_have_count(1)
+  page.evaluate("""() => {
+    window.releasePending=null;window.heldRead=readPng;
+    readPng=f=>new Promise(resolve=>{window.releasePending=()=>heldRead(f).then(resolve);});
+    const q=document.getElementById("catalog-search");q.value="walk";q.dispatchEvent(new Event("input"));
+    document.querySelector("#catalog-details .catalog-assign button:nth-child(2)").click();
+  }""")
+  expect(page.get_by_role('button',name='Select idle · pixel-project/first/run/ink.png')).to_have_count(0)
+  expect(first_walk).to_have_attribute('aria-pressed','true')
+  expect(page.locator('#catalog-details .catalog-focus-hero canvas')).to_have_count(1)
+  expect(page.get_by_role('button',name='Assign selected clip to B')).to_be_disabled()
+  page.evaluate("async () => {await releasePending();readPng=heldRead}")
+  page.wait_for_selector('#gallery',state='hidden')
+  expect(page.locator('#meta-b')).to_contain_text('6 frames')
+  expect(page.locator('.sheet').nth(1)).to_contain_text('pixel-project/first/run/ink.png')
+  page.get_by_role('button',name='Browse folder').click()
+  page.get_by_role('button',name='Select walk · pixel-project/second/run/ink.png').click()
+  page.get_by_role('button',name='Assign selected clip to B').click()
+  page.wait_for_selector('#gallery',state='hidden')
+  expect(page.locator('#meta-b')).to_contain_text('8 frames')
   # A slow A/B assignment must not overwrite a newly reopened modal.
   page.get_by_role('button',name='Browse folder').click()
   page.evaluate("() => {window.releasePending=null;window.heldRead=readPng;readPng=f=>new Promise(resolve=>{window.releasePending=()=>heldRead(f).then(resolve);})}")
