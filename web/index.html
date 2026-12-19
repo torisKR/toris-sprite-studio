@@ -38,13 +38,29 @@
 .catalog-danger{color:#832f28}
 @media(max-width:720px){.catalog-workspace{grid-template-columns:1fr}.catalog-inspector{position:static;grid-row:1}.catalog-focus-hero{height:114px}.catalog-focus-hero canvas{max-height:95px}.catalog-assign button{min-height:44px}.catalog-select{min-height:98px}.gallery-dialog{padding:13px}.catalog-items{grid-template-columns:repeat(auto-fill,minmax(min(139px,100%),1fr))}}
 .frame-compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}.frame-compare figure{margin:0;min-width:0}.frame-compare figcaption{font-weight:650;font-size:12px}.frame-tile{display:grid;place-items:center;height:120px;margin-top:4px;overflow:hidden;border:1px solid var(--line);border-radius:5px;background:repeating-conic-gradient(#e3e7df 0 25%,#f4f5f0 0 50%) 50% / 16px 16px}.frame-tile canvas{max-width:100%;max-height:100%;object-fit:contain;image-rendering:pixelated}.frame-edit-detail{overflow-wrap:anywhere}#frame-editor .buttons{flex-wrap:wrap}
+.intro .tools{flex-wrap:wrap}
+#shot-pack{width:min(660px,95vw);overflow:auto}
+#shot-list{list-style:none;margin:12px 0;padding:0}.shot-line{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.shot-thumb{width:48px;height:48px;object-fit:contain;background:var(--paper)}.shot-label{overflow-wrap:anywhere}.shot-label small{display:block;color:var(--muted)}.shot-actions{display:flex;flex-wrap:wrap;gap:4px}.shot-actions button{min-width:36px;min-height:36px}
+#shot-files{max-width:100%}#shot-download:not([hidden]){display:inline-block;color:var(--teal);font-weight:700;padding:8px}.shot-foot{display:flex;gap:8px;align-items:center;flex-wrap:wrap}#shot-status{overflow-wrap:anywhere;min-height:1.45em;margin:8px 0}
+@media(max-width:500px){.shot-line{grid-template-columns:48px minmax(0,1fr)}.shot-actions{grid-column:2}.shot-actions button{min-width:44px;min-height:44px}}
 </style></head><body>
 <header><div class="shell top"><div class="brand"><span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" width="23" height="23" fill="currentColor"><path d="M2 8h5V4h11v4h4v9h-5v4H6v-4H2zm5 1v7h10V9zm2 1h3v3H9z"/></svg></span>Sprite Studio <span class="namebar tag">Workbench</span></div><div class="tag live"><span class="led"></span>Offline workspace</div></div></header>
-<main class="shell"><div class="intro"><div><p class="eyebrow"><span class="section-no">LAB / 01</span> MOTION STUDIES</p><h1>Sprite comparison</h1><p>Compare two revisions on one clock. Plan the frames still to draw.</p></div><div class="tools"><button id="gallery-open">Browse folder</button><button id="reset">Load demo</button><button id="export">Export plan ↓</button></div></div>
+<main class="shell"><div class="intro"><div><p class="eyebrow"><span class="section-no">LAB / 01</span> MOTION STUDIES</p><h1>Sprite comparison</h1><p>Compare two revisions on one clock. Plan the frames still to draw.</p></div><div class="tools"><button id="gallery-open">Browse folder</button><button id="shot-open" type="button">Screenshot pack</button><button id="reset">Load demo</button><button id="export">Export plan ↓</button></div></div>
 <div class="grid"><div><section class="panel compare" id="compare" aria-labelledby="compare-title"><div class="section-head"><div class="section-title"><span class="eyebrow section-no">01</span><h2 id="compare-title">Comparison stage</h2></div><span class="mini sync">A / B · linked playhead</span></div><div class="stage-grid" id="stages"></div><div class="stage-bar"><span class="mini" id="study"></span><button class="plain" id="grid-toggle" aria-pressed="true">▦ Grid on</button></div></section>
 <section class="panel timeline lower" aria-labelledby="timeline-title"><div class="section-head"><div class="section-title"><span class="eyebrow section-no">02</span><h2 id="timeline-title">Frame timeline</h2></div><div class="transport"><button id="prev" class="step" aria-label="Previous frame">‹</button><button id="play" class="play" aria-pressed="false">▶ Play</button><button id="next" class="step" aria-label="Next frame">›</button></div></div><div id="tracks" class="rail" aria-label="Frame thumbnails"></div><div class="scrubrow"><label class="eyebrow" for="scrub">Scrub</label><input id="scrub" type="range" min="1" value="1"><output id="counter" for="scrub"></output></div></section></div>
 <aside class="panel plan" aria-labelledby="plan-title"><p class="eyebrow"><span class="section-no">03</span> INSPECTOR</p><h2 id="plan-title">Frame budget</h2><div class="plan-form"><div class="plan-ctrl"><label class="cap" for="target">Target length</label><div class="num-wrap"><input id="target" type="number" min="1" max="4096" step="1" value="12"><span>frames</span></div></div><div class="plan-ctrl"><label class="cap" for="fps">Playback rate</label><div class="num-wrap"><input id="fps" type="number" min="1" max="120" step="1" value="12"><span>FPS</span></div></div></div><p id="budget-error" role="alert" class="error"></p><div class="plan-info"><div class="eyebrow">Revision coverage</div><strong id="coverage"></strong><div class="meter"><i id="meter"></i></div><p id="balance"></p></div><div class="plan-foot"><div class="stat"><span>Target loop</span><b id="loop-sec"></b></div><div class="stat"><span>Reference A</span><b id="a-sec"></b></div><div class="stat"><span>Revision B</span><b id="b-sec"></b></div></div><div class="rule"></div><p class="sub">Dashed cells have no source frame. Raising the target never invents artwork.</p><section class="shelf" aria-labelledby="shelf-title"><p class="eyebrow">04 / LIBRARY</p><h3 id="shelf-title">Session shelf</h3><label class="mini" for="shelf-asset">Imported sheets · this tab only</label><select id="shelf-asset"></select><div class="shelf-row"><button id="load-a" aria-label="Load selected sheet in A">Use in A</button><button id="load-b" aria-label="Load selected sheet in B">Use in B</button><button id="forget" aria-label="Remove selected sheet from shelf">Remove</button></div><span class="mini" id="shelf-info"></span></section></aside></div>
 <footer class="foot"><span>LOCAL FILES ONLY · No uploads or remote generators</span><span class="guide">← → Step &nbsp; / &nbsp; Space Play</span></footer></main><p id="msg" role="status" class="message"></p>
+<dialog id="shot-pack" aria-labelledby="shot-title">
+  <div class="catalog-head"><div><p class="eyebrow">LOCAL / DELIVERY</p><h2 id="shot-title">Screenshot pack</h2></div><button id="shot-close" type="button">Close</button></div>
+  <p class="sub">Arrange local screenshots, then download a numbered ZIP. Images and their original metadata stay intact. This does not resize images or check store requirements.</p>
+  <label for="shot-files">Add screenshots</label>
+  <input id="shot-files" type="file" multiple accept=".png,.jpg,.jpeg,image/png,image/jpeg" aria-describedby="shot-limits">
+  <p id="shot-limits" class="mini">Static PNG or JPEG · up to 20 files, 16 MiB each, 64 MiB total · 16 megapixels per image.</p>
+  <p id="shot-summary" class="eyebrow"></p><ol id="shot-list" aria-label="Screenshot export order"></ol>
+  <p id="shot-status" role="status"></p>
+  <div class="shot-foot"><button id="shot-prepare" type="button" disabled>Prepare ZIP</button><a id="shot-download" download="screenshot-pack.zip" hidden>Download ZIP</a></div>
+</dialog>
 <dialog id="frame-editor" aria-labelledby="frame-title">
 <p class="eyebrow">LOCAL / FRAME EDIT</p><h2 id="frame-title">Try a replacement frame</h2>
 <p class="sub frame-edit-detail" id="frame-context"></p>
@@ -430,7 +446,7 @@ for(const k of ["fps","target"])$(k).oninput=()=>{
   if(!integer(n,1,max)){$("budget-error").textContent=(k==="fps"?"Playback rate":"Target length")+" must be a whole number from 1 to "+max+". Last valid settings are active.";return;}
   state[k]=n;pause();$("budget-error").textContent=["fps","target"].some(id=>$(id).getAttribute("aria-invalid")==="true")?"Last valid settings are active.":"";renderAll();
 };
-document.addEventListener("keydown",e=>{if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||$("importer").open||$("gallery").open||$("frame-editor").open||!state.assets[0]||e.target.closest("input,select,textarea,button,a,dialog,[contenteditable=true]"))return;
+document.addEventListener("keydown",e=>{if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||$("importer").open||$("gallery").open||$("frame-editor").open||$("shot-pack").open||!state.assets[0]||e.target.closest("input,select,textarea,button,a,dialog,[contenteditable=true]"))return;
   if(["ArrowLeft","ArrowRight"," "].includes(e.key)){e.preventDefault();if(e.key===" ")togglePlay();else move(state.frame+(e.key==="ArrowLeft"?-1:1));}
 });
 document.addEventListener("visibilitychange",()=>{if(document.hidden)pause();});
@@ -715,6 +731,190 @@ $("gallery-folder").onchange=e=>scanFolder(e.target.files);
 $("catalog-search").oninput=()=>{clearTimeout(filterTimer);filterTimer=setTimeout(()=>{catalog.page=0;renderCatalog();},120);};
 $("catalog-filter").oninput=()=>{clearTimeout(filterTimer);catalog.page=0;renderCatalog();};
 $("catalog-prev").onclick=()=>{catalog.page--;renderCatalog();};$("catalog-next").onclick=()=>{catalog.page++;renderCatalog();};
+
+function setupScreenshotPack(){
+  const modal=$("shot-pack"), picker=$("shot-files"), prepare=$("shot-prepare");
+  const list=$("shot-list"), status=$("shot-status"), download=$("shot-download");
+  const maxFiles=20, maxTotal=64*1024*1024, partSize=512*1024;
+  let items=[], serial=Promise.resolve(), epoch=0, busy=false, archiveUrl="";
+  function clearArchive(){
+    if(archiveUrl)URL.revokeObjectURL(archiveUrl);
+    archiveUrl="";download.removeAttribute("href");download.hidden=true;
+  }
+  function drawList(){
+    list.replaceChildren();
+    picker.disabled=busy;prepare.disabled=busy||!items.length;
+    $("shot-summary").textContent=items.length
+      ? items.length+" / "+maxFiles+" screenshots · "+(items.reduce((t,s)=>t+s.file.size,0)/1048576).toFixed(2)+" MiB"
+      : "No screenshots yet.";
+    items.forEach((shot,i)=>{
+      const li=element("li",{class:"shot-line"});
+      const thumb=element("img",{src:shot.thumb,alt:"",class:"shot-thumb"});
+      const label=element("div",{class:"shot-label"});
+      label.append(element("strong",{},(i+1)+". "+shot.file.name),
+        element("small",{},shot.w+" × "+shot.h+" px · "+shot.ext.toUpperCase()));
+      const actions=element("div",{class:"shot-actions"});
+      for(const [action,caption,spoken,unavailable] of [
+        ["up","↑","Move earlier",i===0],["down","↓","Move later",i===items.length-1],
+        ["remove","Remove","Remove",false]]){
+        const b=element("button",{type:"button","data-action":action,
+          "aria-label":spoken+": "+shot.file.name+" (position "+(i+1)+")",title:spoken},caption);
+        b.disabled=busy||unavailable;b.onclick=()=>edit(i,action);actions.append(b);
+      }
+      li.append(thumb,label,actions);list.append(li);
+    });
+  }
+  function edit(i,action){
+    if(busy)return;
+    const shot=items[i];clearArchive();let dest=i;
+    if(action==="remove")items.splice(i,1);
+    else{
+      dest=i+(action==="up"?-1:1);
+      if(dest<0||dest>=items.length)return;
+      [items[i],items[dest]]=[items[dest],items[i]];
+    }
+    drawList();
+    status.textContent=action==="remove"?"Removed "+shot.file.name+"."
+      :"Moved "+shot.file.name+" to position "+(dest+1)+".";
+    const row=list.children[Math.min(dest,items.length-1)];
+    const preferred=row?.querySelector('[data-action="'+action+'"]:not(:disabled)');
+    (preferred||row?.querySelector("button:not(:disabled)")||picker).focus();
+  }
+  function runJob(job){
+    if(busy)return;
+    const id=++epoch;busy=true;drawList();
+    const check=()=>{if(id!==epoch||!modal.open)throw new Error("Cancelled.");};
+    serial=serial.then(async()=>{
+      try{check();await job(check);}
+      catch(err){if(id===epoch&&modal.open)status.textContent=err.message;}
+      finally{if(id===epoch){busy=false;drawList();}}
+    });
+  }
+  function invalidate(){
+    ++epoch;busy=false;picker.value="";clearArchive();status.textContent="";
+  }
+  $("shot-open").onclick=()=>{
+    pause();invalidate();drawList();modal.showModal();
+  };
+  $("shot-close").onclick=()=>{invalidate();modal.close();};
+  modal.addEventListener("cancel",invalidate);
+  modal.addEventListener("close",()=>{if(!modal.open)invalidate();});
+
+  function jpegBounds(bytes){
+    const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+    // Read marker lengths rather than looking for SOF bytes inside EXIF/ICC data.
+    if(bytes[0]!==255||bytes[1]!==216||bytes.at(-2)!==255||bytes.at(-1)!==217)
+      fail("Incomplete or unsupported JPEG.");
+    let pos=2, count=0;
+    while(pos+4<bytes.length && ++count<=16384){
+      if(bytes[pos++]!==255)break;
+      while(bytes[pos]===255)pos++;
+      const marker=bytes[pos++];if(pos+2>bytes.length)break;
+      if(marker===0xda||marker===0xd9)break;
+      const len=view.getUint16(pos);
+      if(len<2||pos+len>bytes.length)break;
+      if([0xc0,0xc1,0xc2].includes(marker)){
+        if(len<8||len!==8+3*bytes[pos+7])break;
+        const h=view.getUint16(pos+3),w=view.getUint16(pos+5);
+        checkSize(w,h);return [w,h];
+      }
+      pos+=len;
+    }
+    fail("Unsupported JPEG frame header.");
+  }
+  async function inspect(file,check){
+    const sig=new Uint8Array(await file.slice(0,8).arrayBuffer());check();
+    let ext, bounds;
+    if(sig[0]===137&&sig[1]===80){ext="png";bounds=await inspectPngFile(file);}
+    else if(sig[0]===255&&sig[1]===216){ext="jpg";bounds=jpegBounds(new Uint8Array(await file.arrayBuffer()));}
+    else fail("Choose a static PNG or JPEG.");
+    check();
+    const url=URL.createObjectURL(file.slice(0,file.size,ext==="png"?"image/png":"image/jpeg"));
+    const img=new Image();
+    try{
+      img.src=url;await img.decode();check();
+      const w=img.naturalWidth,h=img.naturalHeight;checkSize(w,h);
+      if(!(bounds[0]===w&&bounds[1]===h)&&!(bounds[0]===h&&bounds[1]===w))
+        fail("Decoded image dimensions disagree with its header.");
+      const scale=Math.min(1,96/Math.max(w,h)), canvas=document.createElement("canvas");
+      canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));
+      canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);
+      return {file,ext,w,h,thumb:canvas.toDataURL("image/png")};
+    }finally{img.removeAttribute("src");URL.revokeObjectURL(url);}
+  }
+  picker.onchange=()=>{
+    if(busy||!picker.files.length)return;
+    if(picker.files.length>maxFiles-items.length){
+      picker.value="";status.textContent="Choose at most "+maxFiles+" screenshots in total.";return;
+    }
+    const files=Array.from(picker.files);
+    picker.value="";
+    const bytes=items.reduce((t,s)=>t+s.file.size,0)+files.reduce((t,f)=>t+f.size,0);
+    if(bytes>maxTotal){status.textContent="Selection exceeds 64 MiB in total.";return;}
+    const over=files.find(f=>!f.size||f.size>limits.pngBytes);
+    if(over){status.textContent=over.name+": each file must be nonempty and at most 16 MiB.";return;}
+    runJob(async check=>{
+      const additions=[];
+      for(const file of files){
+        check();status.textContent="Checking "+file.name+"…";
+        try{additions.push(await inspect(file,check));}
+        catch(err){throw new Error(file.name+": "+err.message+" No files from this selection were added.");}
+      }
+      check();clearArchive();items.push(...additions);
+      status.textContent="Added "+additions.length+" screenshot"+(additions.length===1?"":"s")+".";
+    });
+  };
+  function archiveName(shot,i){
+    const leaf=shot.file.name.split(/[\\/]/).pop().replace(/\.[^.]+$/u,"");
+    const safe=Array.from(leaf.normalize("NFC").replace(/[^\p{L}\p{N}\p{M}_-]+/gu,"-")
+      .replace(/^[-_]+|[-_]+$/g,"")).slice(0,48).join("")||"screenshot";
+    return String(i+1).padStart(2,"0")+"-"+safe+"."+shot.ext;
+  }
+  function record(size,fill){
+    const bytes=new Uint8Array(size),v=new DataView(bytes.buffer);
+    fill((offset,n)=>v.setUint16(offset,n,true),(offset,n)=>v.setUint32(offset,n,true));
+    return bytes;
+  }
+  async function makeArchive(check){
+    // ZIP32, STORE, UTF-8 names. Snapshot original chunks while computing the
+    // checksum; no re-encoding, user paths, or potentially stale second file read.
+    const body=[],central=[],encoder=new TextEncoder();let offset=0,directorySize=0;
+    for(const [i,shot] of items.entries()){
+      check();status.textContent="Packing "+(i+1)+" of "+items.length+"…";
+      const name=encoder.encode(archiveName(shot,i)),file=shot.file,parts=[];
+      let crc=0xffffffff;
+      for(let at=0;at<file.size;at+=partSize){
+        const block=new Uint8Array(await file.slice(at,at+partSize).arrayBuffer());check();
+        if(block.length!==Math.min(partSize,file.size-at))fail("A source file changed. Please add it again.");
+        for(let j=0;j<block.length;j++)crc=crcTable[(crc^block[j])&255]^(crc>>>8);
+        parts.push(new Blob([block]));
+      }
+      const sum=~crc>>>0, n=file.size;
+      // DOS date 1980-01-01, time 00:00; do not disclose local file timestamps.
+      const local=record(30,(u16,u32)=>{
+        u32(0,0x04034b50);u16(4,20);u16(6,0x0800);u16(12,33);
+        u32(14,sum);u32(18,n);u32(22,n);u16(26,name.length);
+      });
+      const entry=record(46,(u16,u32)=>{
+        u32(0,0x02014b50);u16(4,20);u16(6,20);u16(8,0x0800);u16(14,33);
+        u32(16,sum);u32(20,n);u32(24,n);u16(28,name.length);u32(42,offset);
+      });
+      body.push(local,name,...parts);central.push(entry,name);
+      offset+=local.length+name.length+n;directorySize+=entry.length+name.length;
+    }
+    const end=record(22,(u16,u32)=>{
+      u32(0,0x06054b50);u16(8,items.length);u16(10,items.length);u32(12,directorySize);u32(16,offset);
+    });
+    return new Blob([...body,...central,end],{type:"application/zip"});
+  }
+  prepare.onclick=()=>runJob(async check=>{
+    clearArchive();const zip=await makeArchive(check);check();
+    archiveUrl=URL.createObjectURL(zip);download.href=archiveUrl;download.hidden=false;
+    status.textContent="ZIP is ready. Download the original files in the order shown.";download.focus();
+  });
+  drawList();
+}
+setupScreenshotPack();
 
 loadDemo(false).catch(e=>announce("Could not load the built-in example: "+e.message));
 </script></body></html>

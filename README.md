@@ -18,6 +18,12 @@ Open [web/index.html](web/index.html) from a **downloaded** copy in a modern des
 4. Keep added sheets in the **Session shelf** and use **Use in A** / **Use in B** to switch revisions without selecting the same PNG again. Up to 16 sheets fit in the shelf, including the two demo entries. Refreshing or closing the tab clears the shelf; **Remove** does not delete a file.
 5. Click **Export plan** for a local JSON summary of the selected files, states, rates and frame counts. The plan includes filenames and any known project-relative gallery paths, but no pixels. It is a report, not a restorable project.
 
+## Pack screenshots for delivery
+
+Open **Screenshot pack**, choose local PNG/JPEG screenshots, and use the arrows to order them. Check the displayed dimensions, then choose **Prepare ZIP → Download ZIP**. The ZIP contains numbered filenames and the untouched image bytes, including embedded metadata such as EXIF. No account, model, upload, or build is needed. Closing the panel keeps the queue; refreshing the tab clears it.
+
+This is a packaging tool, not a store compliance checker or screenshot generator. Limits: 20 static images, 16 MiB per file, 64 MiB combined, 16 megapixels per image. Gallery assets and source files are not modified.
+
 ## Try one replacement frame
 
 Select an existing pose in the timeline, then choose **Try replacement…** on A or B. Pick a local PNG exactly the size shown; the dialog compares the original and candidate. **Download edited sheet** saves a separate PNG containing the replacement. Close without downloading to discard it. Neither the currently loaded sheet nor the manifest changes. Dashed cells are not editable. If another frame in the active layout overlaps this one, the editor declines rather than changing both.
