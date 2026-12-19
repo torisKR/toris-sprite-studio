@@ -37,6 +37,7 @@
 .catalog-browse-tip{font-size:12px;color:var(--muted);margin:4px 0 0}
 .catalog-danger{color:#832f28}
 @media(max-width:720px){.catalog-workspace{grid-template-columns:1fr}.catalog-inspector{position:static;grid-row:1}.catalog-focus-hero{height:114px}.catalog-focus-hero canvas{max-height:95px}.catalog-assign button{min-height:44px}.catalog-select{min-height:98px}.gallery-dialog{padding:13px}.catalog-items{grid-template-columns:repeat(auto-fill,minmax(min(139px,100%),1fr))}}
+.frame-compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}.frame-compare figure{margin:0;min-width:0}.frame-compare figcaption{font-weight:650;font-size:12px}.frame-tile{display:grid;place-items:center;height:120px;margin-top:4px;overflow:hidden;border:1px solid var(--line);border-radius:5px;background:repeating-conic-gradient(#e3e7df 0 25%,#f4f5f0 0 50%) 50% / 16px 16px}.frame-tile canvas{max-width:100%;max-height:100%;object-fit:contain;image-rendering:pixelated}.frame-edit-detail{overflow-wrap:anywhere}#frame-editor .buttons{flex-wrap:wrap}
 </style></head><body>
 <header><div class="shell top"><div class="brand"><span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" width="23" height="23" fill="currentColor"><path d="M2 8h5V4h11v4h4v9h-5v4H6v-4H2zm5 1v7h10V9zm2 1h3v3H9z"/></svg></span>Sprite Studio <span class="namebar tag">Workbench</span></div><div class="tag live"><span class="led"></span>Offline workspace</div></div></header>
 <main class="shell"><div class="intro"><div><p class="eyebrow"><span class="section-no">LAB / 01</span> MOTION STUDIES</p><h1>Sprite comparison</h1><p>Compare two revisions on one clock. Plan the frames still to draw.</p></div><div class="tools"><button id="gallery-open">Browse folder</button><button id="reset">Load demo</button><button id="export">Export plan ↓</button></div></div>
@@ -44,6 +45,14 @@
 <section class="panel timeline lower" aria-labelledby="timeline-title"><div class="section-head"><div class="section-title"><span class="eyebrow section-no">02</span><h2 id="timeline-title">Frame timeline</h2></div><div class="transport"><button id="prev" class="step" aria-label="Previous frame">‹</button><button id="play" class="play" aria-pressed="false">▶ Play</button><button id="next" class="step" aria-label="Next frame">›</button></div></div><div id="tracks" class="rail" aria-label="Frame thumbnails"></div><div class="scrubrow"><label class="eyebrow" for="scrub">Scrub</label><input id="scrub" type="range" min="1" value="1"><output id="counter" for="scrub"></output></div></section></div>
 <aside class="panel plan" aria-labelledby="plan-title"><p class="eyebrow"><span class="section-no">03</span> INSPECTOR</p><h2 id="plan-title">Frame budget</h2><div class="plan-form"><div class="plan-ctrl"><label class="cap" for="target">Target length</label><div class="num-wrap"><input id="target" type="number" min="1" max="4096" step="1" value="12"><span>frames</span></div></div><div class="plan-ctrl"><label class="cap" for="fps">Playback rate</label><div class="num-wrap"><input id="fps" type="number" min="1" max="120" step="1" value="12"><span>FPS</span></div></div></div><p id="budget-error" role="alert" class="error"></p><div class="plan-info"><div class="eyebrow">Revision coverage</div><strong id="coverage"></strong><div class="meter"><i id="meter"></i></div><p id="balance"></p></div><div class="plan-foot"><div class="stat"><span>Target loop</span><b id="loop-sec"></b></div><div class="stat"><span>Reference A</span><b id="a-sec"></b></div><div class="stat"><span>Revision B</span><b id="b-sec"></b></div></div><div class="rule"></div><p class="sub">Dashed cells have no source frame. Raising the target never invents artwork.</p><section class="shelf" aria-labelledby="shelf-title"><p class="eyebrow">04 / LIBRARY</p><h3 id="shelf-title">Session shelf</h3><label class="mini" for="shelf-asset">Imported sheets · this tab only</label><select id="shelf-asset"></select><div class="shelf-row"><button id="load-a" aria-label="Load selected sheet in A">Use in A</button><button id="load-b" aria-label="Load selected sheet in B">Use in B</button><button id="forget" aria-label="Remove selected sheet from shelf">Remove</button></div><span class="mini" id="shelf-info"></span></section></aside></div>
 <footer class="foot"><span>LOCAL FILES ONLY · No uploads or remote generators</span><span class="guide">← → Step &nbsp; / &nbsp; Space Play</span></footer></main><p id="msg" role="status" class="message"></p>
+<dialog id="frame-editor" aria-labelledby="frame-title">
+<p class="eyebrow">LOCAL / FRAME EDIT</p><h2 id="frame-title">Try a replacement frame</h2>
+<p class="sub frame-edit-detail" id="frame-context"></p>
+<div class="frame-compare"><figure><figcaption>Original frame</figcaption><div class="frame-tile"><canvas id="frame-original" role="img" aria-label="Original frame"></canvas></div></figure><figure><figcaption>Candidate</figcaption><div class="frame-tile"><canvas id="frame-preview" role="img" aria-label="Replacement frame" hidden></canvas><span id="frame-empty" class="mini">No candidate</span></div></figure></div>
+<label for="frame-file">Replacement PNG · same pixel dimensions</label><input id="frame-file" type="file" accept=".png,image/png">
+<p class="sub">Download a new sheet with this frame replaced. The source files, clip settings and open comparison stay as they are.</p>
+<p id="frame-status" role="status" class="mini"></p><p id="frame-error" role="alert" class="error"></p>
+<div class="buttons"><button id="frame-close" type="button">Close</button><button id="frame-download" type="button" class="play" disabled>Download edited sheet</button></div></dialog>
 <dialog id="importer" aria-labelledby="dialog-title"><form id="import-form"><p class="eyebrow">Local asset input</p><h2 id="dialog-title">Import sheet</h2><p class="sub">Choose a PNG. Add its sprite-gen JSON for named animations, or slice a regular grid. Files stay in this tab.</p><label for="png">Sprite sheet · PNG</label><input id="png" type="file" accept=".png,image/png"><p class="sub" id="current-png"></p><label for="mode">Layout</label><select id="mode"><option value="grid">Uniform grid</option><option value="manifest">sprite-gen manifest</option></select><div id="manifest-fields"><label for="json">Local manifest · JSON</label><input type="file" id="json" accept=".json,application/json"></div><div class="cols" id="grid-fields"><label>Columns<input id="cols" type="number" value="1" min="1" max="4096" required></label><label>Rows<input id="rows" type="number" value="1" min="1" max="4096" required></label><label>Used cells<input id="used" placeholder="All" type="number" min="1" max="4096"></label></div><label class="warn" id="mismatch-box" hidden><input type="checkbox" id="mismatch"> <span id="mismatch-text"></span></label><p id="import-err" role="alert" class="error"></p><div class="buttons"><button type="button" id="cancel">Cancel</button><button type="submit" class="play" id="apply">Apply layout</button></div></form></dialog>
 <dialog class="gallery-dialog" id="gallery" aria-labelledby="gallery-title"><div class="catalog-head"><div><p class="eyebrow">LOCAL / CATALOG</p><h2 id="gallery-title">sprite-gen asset gallery</h2></div><button type="button" id="gallery-close">Close gallery</button></div><p class="sub">Select a project or output folder. Only files in that selection are scanned, including its subfolders. Unpaired PNGs have unknown provenance; GIF/WebP are listed, not played. Nothing is uploaded or saved here between sessions.</p><label for="gallery-folder">Choose asset folder</label><input id="gallery-folder" type="file" webkitdirectory multiple><div class="catalog-tools"><div><label for="catalog-search">Find paths or animation states</label><input type="search" id="catalog-search" placeholder="e.g. lantern, idle"></div><div><label for="catalog-filter">Status</label><select id="catalog-filter"><option value="all">All results</option><option value="ready">Ready</option><option value="missing">Missing PNG</option><option value="invalid">Invalid files</option><option value="loose">Unpaired PNGs</option><option value="unsupported">GIF / WebP</option></select></div></div><p class="sub" id="catalog-summary" role="status">Choose a folder to begin.</p><div id="catalog-counts" class="catalog-scopes"></div><div class="catalog-workspace"><div class="catalog-browser"><div id="catalog-items" class="catalog-items" aria-label="Discovered sprite-gen entries"></div><div id="catalog-pager" class="catalog-pager" hidden><button id="catalog-prev">Previous page</button><span class="mini" id="catalog-page"></span><button id="catalog-next">Next page</button></div><p class="catalog-browse-tip">Arrow keys move through results. Shift + Enter jumps to assignment.</p></div><aside id="catalog-details" class="catalog-inspector" aria-label="Selected asset"></aside></div><p class="error" id="catalog-action-error" role="alert"></p></dialog>
 <script>
@@ -171,6 +180,7 @@ function buildCards(){
     for(const n of a.clips.keys())sel.add(new Option(n,n));sel.value=a.key;
     sel.onchange=()=>{pause();a.key=sel.value;adoptFps(i);state.frame=0;state.page=-1;renderAll();};
     details.append(element("span",{class:"sheet-meta",id:"meta-"+k}),sel);foot.append(element("span",{class:"file-name"},a.name),details);if(a.sheetPath)foot.append(element("span",{class:"mini catalog-path",title:a.manifestPath??a.sheetPath},a.sheetPath));
+    const edit=element("button",{id:"edit-"+k,class:"small-btn","aria-label":"Try a replacement frame in "+k.toUpperCase()},"Try replacement…");edit.onclick=()=>openFrameEditor(i);foot.append(edit);
     group.append(head,stage,foot);$("stages").append(group);
   });
 }
@@ -190,6 +200,7 @@ function renderTracks(){
 }
 function renderFrame(){
   renderTracks();keys.forEach((k,i)=>{const c=clip(i),r=c.rects[state.frame],cv=$("cv-"+k);cv.hidden=!r;$("no-"+k).hidden=!!r;
+    const edit=$("edit-"+k);if(edit.disabled===!!r)edit.disabled=!r;
     const asset=state.assets[i],previous=lastStageFrame.get(cv);
     if(r&&(!previous||previous.rect!==r||previous.asset!==asset)){
       draw(cv,asset.img,r,256);cv.setAttribute("aria-label",roles[i]+": "+asset.key+" frame "+(state.frame+1));
@@ -226,7 +237,7 @@ function togglePlay(){
 }
 let toast;function announce(t){$("msg").textContent=t;clearTimeout(toast);toast=setTimeout(()=>{$("msg").textContent="";},2600);}
 async function loadDemo(notify){
-  pause();const list=await Promise.all(keys.map(async k=>{const found=shelf.find(a=>a.demo===k);if(found)return {...found,key:"walk"};const d=DEMO[k],img=await imageLoad(d.png);return {name:d.m.game_input,img,raw:d.m,clips:manifestClips(d.m,img.naturalWidth,img.naturalHeight),key:"walk",grid:null,demo:k};}));
+  pause();const list=await Promise.all(keys.map(async k=>{const found=shelf.find(a=>a.demo===k);if(found)return {...found,key:"walk"};const d=DEMO[k],img=await imageLoad(d.png);return {name:d.m.game_input,img,source:d.png,raw:d.m,clips:manifestClips(d.m,img.naturalWidth,img.naturalHeight),key:"walk",grid:null,demo:k};}));
   if(!notify)for(const a of list)remember(a);renderShelf();
   state.assets=list;state.frame=0;state.target=12;state.fps=12;state.isDemo=true;$("fps").value=12;$("target").value=12;$("budget-error").textContent="";for(const k of ["fps","target"])$(k).setAttribute("aria-invalid","false");buildCards();renderAll();if(notify)announce("Original Lantern Fox demo loaded.");
 }
@@ -264,12 +275,145 @@ async function applyImport(event){
       clips=gridClips(img.naturalWidth,img.naturalHeight,grid.c,grid.r,grid.n);
     }
     if(!$("importer").open||session!==importSession)return;
-    const next={img,name,clips,raw,grid,...paths,key:clips.has(prev.key)?prev.key:clips.keys().next().value};remember(next);
+    const next={img,name,clips,raw,grid,source:file??prev.source,...paths,key:clips.has(prev.key)?prev.key:clips.keys().next().value};remember(next);
     state.assets[i]=next;renderShelf(next.id);state.isDemo=false;
     state.frame=0;adoptFps(i);buildCards();renderAll();$("importer").close();announce(roles[i]+" sheet ready.");
   }catch(e){$("import-err").textContent=e.message;}
   finally{importing=false;$("apply").disabled=false;}
 }
+// Use raw RGBA bytes rather than Canvas for export: Canvas can round low alpha or erase hidden RGB.
+// Only run the codec in a disposable worker, after the user chooses a frame and a local file.
+function frameCodecWorker(){
+  const maxPixels=4194304;
+  const allowed=new Set("IHDR IDAT IEND sRGB gAMA cHRM iCCP pHYs tEXt iTXt zTXt".split(" "));
+  const profiles=["sRGB","gAMA","cHRM","iCCP"];
+  async function unpack(file,label){
+    if(!file.size||file.size>limits.pngBytes)fail(label+" must be a static PNG up to 16 MiB.");
+    const bytes=new Uint8Array(await file.arrayBuffer());
+    // Validate source again here, including checksums; a File may have changed since import.
+    const check=pngSteps(bytes);let step;do{step=check.next();}while(!step.done);
+    const [w,h]=step.value;
+    if(w*h>maxPixels)fail(label+" exceeds the frame editor’s 4-megapixel limit.");
+    if(bytes[24]!==8||bytes[25]!==6||bytes[28]!==0)fail(label+" must be a non-interlaced, 8-bit RGBA PNG. Comparison still supports other static PNGs.");
+    const view=new DataView(bytes.buffer),chunks=[],idat=[],color=new Map();
+    for(let pos=8;pos<bytes.length;){
+      const n=view.getUint32(pos),type=String.fromCharCode(...bytes.subarray(pos+4,pos+8)),data=bytes.subarray(pos+8,pos+8+n);
+      if(!allowed.has(type))fail(label+" uses unsupported PNG metadata ("+type+"); no edited sheet was made.");
+      if(profiles.includes(type)){if(color.has(type))fail(label+" has duplicate color metadata.");color.set(type,data);}
+      if(type==="IDAT")idat.push(data);
+      chunks.push({type,raw:bytes.subarray(pos,pos+n+12)});pos+=n+12;
+    }
+    return {w,h,idat,chunks,color};
+  }
+  function paeth(a,b,c){const p=a+b-c,x=Math.abs(p-a),y=Math.abs(p-b),z=Math.abs(p-c);return x<=y&&x<=z?a:y<=z?b:c;}
+  async function pixels(png){
+    const stride=1+png.w*4,rows=new Uint8Array(stride*png.h);
+    const reader=new Blob(png.idat).stream().pipeThrough(new DecompressionStream("deflate")).getReader();
+    let used=0;
+    try{for(;;){const {value,done}=await reader.read();if(done)break;
+      if(value.length>rows.length-used){await reader.cancel();fail("PNG expands past its declared dimensions.");}
+      rows.set(value,used);used+=value.length;
+    }}finally{reader.releaseLock();}
+    if(used!==rows.length)fail("PNG image data is shorter than its dimensions.");
+    for(let y=0;y<png.h;y++){
+      const row=y*stride,filter=rows[row];if(filter>4)fail("PNG contains an invalid scanline filter.");rows[row]=0;
+      if(!filter)continue;
+      for(let i=row+1;i<row+stride;i++){
+        const a=i>=row+5?rows[i-4]:0,b=y?rows[i-stride]:0,c=y&&i>=row+5?rows[i-stride-4]:0;
+        rows[i]+=filter===1?a:filter===2?b:filter===3?(a+b)>>>1:paeth(a,b,c);
+      }
+    }
+    return rows;
+  }
+  function idatChunk(data){
+    const chunk=new Uint8Array(data.length+12),view=new DataView(chunk.buffer);
+    view.setUint32(0,data.length);chunk.set([73,68,65,84],4);chunk.set(data,8);
+    let crc=0xffffffff;for(const value of chunk.subarray(4,-4))crc=(crc>>>8)^crcTable[(crc^value)&255];
+    view.setUint32(chunk.length-4,(~crc)>>>0);return chunk;
+  }
+  self.onmessage=async({data:{source,candidate,r}})=>{
+    try{
+      const sheet=await unpack(source,"The source sheet"),pose=await unpack(candidate,"The candidate");
+      if(!integer(r.x,0,sheet.w-r.w)||!integer(r.y,0,sheet.h-r.h)||r.w!==pose.w||r.h!==pose.h)fail("The PNG dimensions no longer match the selected frame.");
+      for(const key of profiles){const a=sheet.color.get(key),b=pose.color.get(key);
+        if(a?.length!==b?.length||a?.some((v,i)=>v!==b[i]))fail("The PNG color profiles differ. Export the frame with the same color settings as the sheet.");}
+      const dest=await pixels(sheet),src=await pixels(pose),n=pose.w*4;
+      for(let y=0;y<pose.h;y++){
+        const begin=y*(1+n)+1,offset=(r.y+y)*(1+sheet.w*4)+1+r.x*4;
+        dest.set(src.subarray(begin,begin+n),offset);
+      }
+      const packed=await new Response(new Blob([dest]).stream().pipeThrough(new CompressionStream("deflate"))).arrayBuffer();
+      const result=[new Uint8Array([137,80,78,71,13,10,26,10])];let emitted=false;
+      for(const chunk of sheet.chunks){
+        if(chunk.type!=="IDAT")result.push(chunk.raw);
+        else if(!emitted){result.push(idatChunk(new Uint8Array(packed)));emitted=true;}
+      }
+      const blob=new Blob(result,{type:"image/png"});if(blob.size>limits.pngBytes)fail("Edited PNG exceeds the 16 MiB sheet limit.");
+      self.postMessage({blob});
+    }catch(error){self.postMessage({error:error.message||"PNG export failed."});}
+  };
+}
+let frameEdit=null,editWorker=null,editVersion=0;
+function clearCandidate(){
+  ++editVersion;editWorker?.terminate();editWorker=null;
+  if(frameEdit)frameEdit.blob=null;
+  $("frame-download").disabled=true;$("frame-preview").hidden=true;$("frame-empty").hidden=false;
+  $("frame-status").textContent="";$("frame-error").textContent="";
+}
+function closeFrameEditor(){
+  clearCandidate();frameEdit=null;$("frame-file").value="";
+}
+function openFrameEditor(i){
+  const asset=state.assets[i],index=state.frame,rect=clip(i).rects[index];if(!rect)return;
+  pause();closeFrameEditor();frameEdit={asset,index,rect,blob:null};
+  $("frame-context").textContent=keys[i].toUpperCase()+" · "+asset.name+" · "+asset.key+" · frame "+(index+1)+" · "+rect.w+" × "+rect.h+" px at ("+rect.x+", "+rect.y+")";
+  draw($("frame-original"),asset.img,rect,136);
+  let reason="";
+  if(typeof Worker!=="function"||typeof CompressionStream!=="function"||typeof DecompressionStream!=="function")reason="This browser cannot export an edited copy. Use a browser with local workers and compression streams.";
+  else if(asset.img.naturalWidth*asset.img.naturalHeight>4194304)reason="The source sheet exceeds the frame editor’s 4-megapixel limit.";
+  else for(const [key,c] of asset.clips){if(c.rects.some((o,n)=>!(key===asset.key&&n===index)&&o.x<rect.x+rect.w&&rect.x<o.x+o.w&&o.y<rect.y+rect.h&&rect.y<o.y+o.h)){
+    reason="Another frame in this layout uses some of these pixels. Choose an unshared frame to keep other poses unchanged.";break;}}
+  $("frame-file").disabled=!!reason;$("frame-error").textContent=reason;$("frame-editor").showModal();
+}
+function sourceBlob(asset){
+  if(asset.source instanceof Blob)return asset.source;
+  // Embedded, original demo PNG; file and folder imports already retain their source Blob.
+  const data=atob(asset.source.split(",")[1]);return new Blob([Uint8Array.from(data,c=>c.charCodeAt(0))],{type:"image/png"});
+}
+async function previewReplacement(){
+  clearCandidate();const edit=frameEdit,file=$("frame-file").files[0],version=editVersion;
+  const current=()=>frameEdit===edit&&editVersion===version&&$("frame-editor").open;
+  if(!edit||!file||!current())return;
+  const {asset,rect}=edit;$("frame-status").textContent="Checking the local PNG…";
+  try{
+    const [w,h]=await inspectPngFile(file);if(!current())return;
+    if(w!==rect.w||h!==rect.h)fail("Choose a "+rect.w+" × "+rect.h+" px PNG; this one is "+w+" × "+h+" px. The frame will not be scaled.");
+    const img=await readPng(file);if(!current())return;
+    draw($("frame-preview"),img,{x:0,y:0,w,h},136);$("frame-preview").hidden=false;$("frame-empty").hidden=true;
+    const code="const limits="+JSON.stringify(limits)+",crcTable="+JSON.stringify(Array.from(crcTable))+",integer="+integer.toString()+";\n"+
+      [fail,checkSize,pngSteps].map(f=>f.toString()).join("\n")+"\n("+frameCodecWorker.toString()+")();";
+    const url=URL.createObjectURL(new Blob([code],{type:"text/javascript"}));
+    try{editWorker=new Worker(url);}finally{URL.revokeObjectURL(url);}
+    $("frame-status").textContent="Preparing a separate PNG…";
+    editWorker.onmessage=({data})=>{
+      if(!current())return;editWorker.terminate();editWorker=null;
+      if(data.error){$("frame-status").textContent="";$("frame-error").textContent=data.error;return;}
+      edit.blob=data.blob;$("frame-download").disabled=false;$("frame-status").textContent="Ready. Only the selected rectangle will change.";
+    };
+    editWorker.onerror=event=>{event.preventDefault();if(current()){clearCandidate();$("frame-error").textContent="The local editor could not finish. No file was changed.";}};
+    editWorker.postMessage({source:sourceBlob(asset),candidate:file,r:rect});
+  }catch(e){if(current()){clearCandidate();$("frame-error").textContent=e.message;}}
+}
+$("frame-file").onchange=previewReplacement;
+$("frame-close").onclick=()=>$("frame-editor").close();
+$("frame-editor").addEventListener("close",()=>{if(!$("frame-editor").open)closeFrameEditor();});
+$("frame-download").onclick=()=>{
+  const e=frameEdit;if(!e?.blob)return;
+  const base=e.asset.name.replace(/\.png$/i,"").replace(/[^\p{L}\p{N}._-]+/gu,"_").slice(0,100)||"sheet";
+  const url=URL.createObjectURL(e.blob),a=element("a",{href:url,download:base+".frame-"+(e.index+1)+".edited.png"});
+  a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);$("frame-status").textContent="Download requested. Original files and comparison unchanged.";
+};
+
 function exportPlan(){
   const plan={format:"sprite-studio-plan",version:1,fps:state.fps,target_frames:state.target,target_seconds:state.target/state.fps,
     assets:keys.map((k,i)=>{const a=state.assets[i],c=clip(i);return {side:k,state:a.key,file:a.name,sheet_path:a.sheetPath,manifest_path:a.manifestPath,width:a.img.naturalWidth,height:a.img.naturalHeight,layout:a.raw?"sprite-gen":"grid",frames:c.rects.length,missing:Math.max(0,state.target-c.rects.length),source_fps:c.fps,source_loop:c.loop,seconds:c.rects.length/state.fps};})};
@@ -286,7 +430,7 @@ for(const k of ["fps","target"])$(k).oninput=()=>{
   if(!integer(n,1,max)){$("budget-error").textContent=(k==="fps"?"Playback rate":"Target length")+" must be a whole number from 1 to "+max+". Last valid settings are active.";return;}
   state[k]=n;pause();$("budget-error").textContent=["fps","target"].some(id=>$(id).getAttribute("aria-invalid")==="true")?"Last valid settings are active.":"";renderAll();
 };
-document.addEventListener("keydown",e=>{if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||$("importer").open||$("gallery").open||!state.assets[0]||e.target.closest("input,select,textarea,button,a,dialog,[contenteditable=true]"))return;
+document.addEventListener("keydown",e=>{if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||$("importer").open||$("gallery").open||$("frame-editor").open||!state.assets[0]||e.target.closest("input,select,textarea,button,a,dialog,[contenteditable=true]"))return;
   if(["ArrowLeft","ArrowRight"," "].includes(e.key)){e.preventDefault();if(e.key===" ")togglePlay();else move(state.frame+(e.key==="ArrowLeft"?-1:1));}
 });
 document.addEventListener("visibilitychange",()=>{if(document.hidden)pause();});
@@ -557,7 +701,7 @@ async function activateCatalog(entry,i){
   try{
     const raw=entry.manifest?await readJson(entry.manifest):null,img=await readPng(entry.png);
     if(!current())return;
-    const asset={name:entry.png.name,img,raw,sheetPath:entry.sheetPath,manifestPath:entry.path,clips:raw?manifestClips(raw,img.naturalWidth,img.naturalHeight):gridClips(img.naturalWidth,img.naturalHeight,1,1,1),key:entry.name??"grid",grid:raw?null:{c:1,r:1,n:1}};
+    const asset={name:entry.png.name,img,source:entry.png,raw,sheetPath:entry.sheetPath,manifestPath:entry.path,clips:raw?manifestClips(raw,img.naturalWidth,img.naturalHeight):gridClips(img.naturalWidth,img.naturalHeight,1,1,1),key:entry.name??"grid",grid:raw?null:{c:1,r:1,n:1}};
     const others=new Set([...shelf.map(x=>x.img),state.assets[1-i].img,img]);
     if([...others].reduce((sum,v)=>sum+v.naturalWidth*v.naturalHeight,0)>33554432)fail("The decoded image budget is full. Remove unused shelf entries and try again.");
     pause();state.assets[i]=asset;state.isDemo=false;state.frame=0;adoptFps(i);buildCards();renderAll();$("gallery").close();announce(entry.name+" opened in "+keys[i].toUpperCase()+".");

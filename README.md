@@ -18,6 +18,12 @@ Open [web/index.html](web/index.html) from a **downloaded** copy in a modern des
 4. Keep added sheets in the **Session shelf** and use **Use in A** / **Use in B** to switch revisions without selecting the same PNG again. Up to 16 sheets fit in the shelf, including the two demo entries. Refreshing or closing the tab clears the shelf; **Remove** does not delete a file.
 5. Click **Export plan** for a local JSON summary of the selected files, states, rates and frame counts. The plan includes filenames and any known project-relative gallery paths, but no pixels. It is a report, not a restorable project.
 
+## Try one replacement frame
+
+Select an existing pose in the timeline, then choose **Try replacement…** on A or B. Pick a local PNG exactly the size shown; the dialog compares the original and candidate. **Download edited sheet** saves a separate PNG containing the replacement. Close without downloading to discard it. Neither the currently loaded sheet nor the manifest changes. Dashed cells are not editable. If another frame in the active layout overlaps this one, the editor declines rather than changing both.
+
+For exact RGBA preservation (including color values under transparent pixels), both images must be static, non-interlaced, 8-bit RGBA PNGs, at most 4 megapixels and 16 MiB each, with matching color metadata. Source text, physical dimensions and supported color chunks are retained; files with other chunk types are rejected rather than silently dropping metadata. Previewing other supported formats in the workbench is unaffected. The editor requires local Web Workers and browser compression streams; no model, server or account is involved.
+
 ## Find existing exports in a project folder
 
 Click **Browse folder** and select a project folder, or the parent that contains your projects. The picker gives the app only the files within that folder, including nested folders. The catalog lists each supported manifest's **named clip**, its relative paths, frame count and source FPS when present. Search and filter the results, then choose **Open in A** or **Open in B**. A previous baseline can stay open while you try different candidates.
