@@ -44,7 +44,7 @@
 #shot-list{list-style:none;margin:12px 0;padding:0}.shot-line{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
 .shot-thumb{width:48px;height:48px;object-fit:contain;background:var(--paper)}.shot-label{overflow-wrap:anywhere}.shot-label small{display:block;color:var(--muted)}.shot-actions{display:flex;flex-wrap:wrap;gap:4px}.shot-actions button{min-width:36px;min-height:36px}
 .shot-check{border-left:3px solid var(--teal);background:#eef2eb;padding:9px 12px;margin:10px 0;font-size:13px}.shot-check p+p,.shot-check details{margin-top:5px}.shot-check a{color:var(--teal)}.shot-check summary{cursor:pointer}.shot-label .check-result{font:600 12px/1.4 var(--sans);margin-top:3px}.check-result[data-level=match]{color:var(--teal)}.check-result[data-level=review],.check-result[data-level=outside]{color:#81400e}
-#shot-files{max-width:100%}#shot-download:not([hidden]){display:inline-block;color:var(--teal);font-weight:700;padding:8px}.shot-foot{display:flex;gap:8px;align-items:center;flex-wrap:wrap}#shot-status{overflow-wrap:anywhere;min-height:1.45em;margin:8px 0}
+#shot-files{max-width:100%}#shot-limits{margin-top:8px}#shot-import-status{font-size:13px;overflow-wrap:anywhere}#shot-import-status:not(:empty){margin:6px 0}#shot-download:not([hidden]){display:inline-block;color:var(--teal);font-weight:700;padding:8px}.shot-foot{display:flex;gap:8px;align-items:center;flex-wrap:wrap}#shot-status{overflow-wrap:anywhere;min-height:1.45em;margin:8px 0}
 @media(max-width:500px){.shot-line{grid-template-columns:48px minmax(0,1fr)}.shot-actions{grid-column:2}.shot-actions button{min-width:44px;min-height:44px}}
 </style></head><body>
 <header><div class="shell top"><div class="brand"><span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" width="23" height="23" fill="currentColor"><path d="M2 8h5V4h11v4h4v9h-5v4H6v-4H2zm5 1v7h10V9zm2 1h3v3H9z"/></svg></span>Sprite Studio <span class="namebar tag">Workbench</span></div><div class="tag live"><span class="led"></span>Offline workspace</div></div></header>
@@ -57,8 +57,9 @@
   <div class="catalog-head"><div><p class="eyebrow">LOCAL / DELIVERY</p><h2 id="shot-title">Screenshot pack</h2></div><button id="shot-close" type="button">Close</button></div>
   <p class="sub">Arrange local screenshots, then download a numbered ZIP. Images and their original metadata stay intact. Nothing is resized or uploaded.</p>
   <label for="shot-files">Add screenshots</label>
-  <input id="shot-files" type="file" multiple accept=".png,.jpg,.jpeg,image/png,image/jpeg" aria-describedby="shot-limits">
+  <input id="shot-files" type="file" multiple accept=".png,.jpg,.jpeg,image/png,image/jpeg" aria-describedby="shot-limits shot-import-status">
   <p id="shot-limits" class="mini">Static PNG or JPEG · up to 20 files, 16 MiB each, 64 MiB total · 16 megapixels per image.</p>
+  <p id="shot-import-status" role="status" aria-label="Screenshot selection"></p>
   <label for="shot-profile">Compare with a store screenshot size</label>
   <select id="shot-profile">
     <option value="">Off · pack originals only</option>
@@ -828,6 +829,10 @@ function shotDimensionResult(profile,w,h){
 function setupScreenshotPack(){
   const modal=$("shot-pack"), picker=$("shot-files"), prepare=$("shot-prepare");
   const list=$("shot-list"), status=$("shot-status"), download=$("shot-download");
+  const importStatus=$("shot-import-status");
+  function reportSelection(message,error=false){
+    importStatus.classList.toggle("error",error);importStatus.textContent=message;
+  }
   const maxFiles=20, maxTotal=64*1024*1024, partSize=512*1024;
   let items=[], serial=Promise.resolve(), epoch=0, busy=false, archiveUrl="";
   function clearArchive(){
@@ -883,6 +888,7 @@ function setupScreenshotPack(){
   }
   function edit(i,action){
     if(busy)return;
+    reportSelection("");
     const shot=items[i];clearArchive();let dest=i;
     if(action==="remove")items.splice(i,1);
     else{
@@ -897,18 +903,25 @@ function setupScreenshotPack(){
     const preferred=row?.querySelector('[data-action="'+action+'"]:not(:disabled)');
     (preferred||row?.querySelector("button:not(:disabled)")||picker).focus();
   }
-  function runJob(job){
+  function runJob(trigger,job){
     if(busy)return;
+    // Temporarily disabling the active control can leave keyboard focus on the page body.
+    const hadFocus=document.activeElement===trigger;
     const id=++epoch;busy=true;drawList();
     const check=()=>{if(id!==epoch||!modal.open)throw new Error("Cancelled.");};
     serial=serial.then(async()=>{
       try{check();await job(check);}
-      catch(err){if(id===epoch&&modal.open)status.textContent=err.message;}
-      finally{if(id===epoch){busy=false;drawList();}}
+      catch(err){if(id===epoch&&modal.open){
+        if(trigger===picker)reportSelection(err.message,true);else status.textContent=err.message;
+      }}
+      finally{if(id===epoch){
+        busy=false;drawList();
+        if(hadFocus&&modal.open&&document.activeElement===document.body)trigger.focus({preventScroll:true});
+      }}
     });
   }
   function invalidate(){
-    ++epoch;busy=false;picker.value="";clearArchive();status.textContent="";
+    ++epoch;busy=false;picker.value="";clearArchive();reportSelection("");status.textContent="";
   }
   $("shot-open").onclick=()=>{
     pause();invalidate();drawList();modal.showModal();
@@ -962,23 +975,23 @@ function setupScreenshotPack(){
   picker.onchange=()=>{
     if(busy||!picker.files.length)return;
     if(picker.files.length>maxFiles-items.length){
-      picker.value="";status.textContent="Choose at most "+maxFiles+" screenshots in total.";return;
+      picker.value="";reportSelection("Choose at most "+maxFiles+" screenshots in total.",true);return;
     }
     const files=Array.from(picker.files);
     picker.value="";
     const bytes=items.reduce((t,s)=>t+s.file.size,0)+files.reduce((t,f)=>t+f.size,0);
-    if(bytes>maxTotal){status.textContent="Selection exceeds 64 MiB in total.";return;}
+    if(bytes>maxTotal){reportSelection("Selection exceeds 64 MiB in total.",true);return;}
     const over=files.find(f=>!f.size||f.size>limits.pngBytes);
-    if(over){status.textContent=over.name+": each file must be nonempty and at most 16 MiB.";return;}
-    runJob(async check=>{
+    if(over){reportSelection(over.name+": each file must be nonempty and at most 16 MiB.",true);return;}
+    runJob(picker,async check=>{
       const additions=[];
       for(const file of files){
-        check();status.textContent="Checking "+file.name+"…";
+        check();reportSelection("Checking "+file.name+"…");
         try{additions.push(await inspect(file,check));}
         catch(err){throw new Error(file.name+": "+err.message+" No files from this selection were added.");}
       }
-      check();clearArchive();items.push(...additions);
-      status.textContent="Added "+additions.length+" screenshot"+(additions.length===1?"":"s")+".";
+      check();clearArchive();items.push(...additions);status.textContent="";
+      reportSelection("Added "+additions.length+" screenshot"+(additions.length===1?"":"s")+".");
     });
   };
   function archiveName(shot,i){
@@ -1024,8 +1037,8 @@ function setupScreenshotPack(){
     });
     return new Blob([...body,...central,end],{type:"application/zip"});
   }
-  prepare.onclick=()=>runJob(async check=>{
-    clearArchive();const zip=await makeArchive(check);check();
+  prepare.onclick=()=>runJob(prepare,async check=>{
+    reportSelection("");clearArchive();const zip=await makeArchive(check);check();
     archiveUrl=URL.createObjectURL(zip);download.href=archiveUrl;download.hidden=false;
     status.textContent="ZIP is ready. Download the original files in the order shown.";download.focus();
   });
