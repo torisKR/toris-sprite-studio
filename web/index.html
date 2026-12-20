@@ -578,7 +578,7 @@ async function scanFolder(files){
   const json=projectFiles.filter(f=>/\.json$/i.test(f.name)).sort((a,b)=>pathFor(a).localeCompare(pathFor(b),undefined,{numeric:true}));
   catalog={index,entries:[],total:json.length,pngs:pngs.size,scanned:0,page:0,root:pathFor(projectFiles[0]).split("/")[0],other:0,active:true,partial:""};renderCatalog();
   // Cache only tiny dimension/error results; intentionally do not decode an entire project gallery.
-  const dimensions=new Map(),referenced=new Set();let bytes=0,lastProgress=performance.now();
+  const dimensions=new Map(),referenced=new Set(),firstClipBySheet=new Map();let bytes=0,lastProgress=performance.now();
   function canRead(file,max){
     if(file.size>max)return true; // Per-file validators report oversize without reading it.
     if(bytes+file.size>catalogLimits.readBytes){catalog.partial="Scan stopped at the 256 MiB validation limit; choose a narrower output folder to see the rest.";return false;}
@@ -586,6 +586,13 @@ async function scanFolder(files){
   }
   function add(e){
     if(catalog.entries.length>=catalogLimits.entries){catalog.partial="Scan stopped at 20,000 results; choose a narrower output folder to see the rest.";return false;}
+    // Track across the whole scan, not merely the filtered or paginated cards.
+    if(e.status==="ready"){
+      let clips=firstClipBySheet.get(e.png);
+      if(!clips){clips=new Map();firstClipBySheet.set(e.png,clips);}
+      const first=clips.get(e.name);
+      if(first){first.needsManifestLabel=true;e.needsManifestLabel=true;}else clips.set(e.name,e);
+    }
     catalog.entries.push(e);return true;
   }
   for(const manifest of json){
@@ -649,6 +656,7 @@ function renderCatalogSummary(rows){
   if(catalog.root)for(const text of [sheets+" sheets",ready+" ready clips",...(rows?[rows.length+" matching"]:[])])$("catalog-counts").append(element("span",{class:"catalog-chip"},text));
 }
 function entryLabel(e){return e.name??e.label??(e.status==="missing"?"Missing PNG":"Invalid manifest / PNG");}
+function manifestLabel(e){return e.needsManifestLabel?"Manifest: "+e.path:"";}
 function entryBadges(e){
   return keys.filter((k,i)=>{
     const a=state.assets[i];
@@ -662,6 +670,7 @@ function renderInspector(entry){
   card.append(element("h3",{},entryLabel(entry)));
   if(entryBadges(entry))card.append(element("span",{class:"catalog-chip"},"Assigned to "+entryBadges(entry)));
   card.append(element("p",{class:"mini catalog-path"},entry.sheetPath??entry.path));
+  if(entry.needsManifestLabel)card.append(element("p",{class:"mini catalog-path"},manifestLabel(entry)));
   if(!entry.png){card.append(element("p",{class:"error catalog-error"},entry.reason));return;}
   const preview=element("div",{class:"catalog-focus-hero","aria-label":"Selected asset preview"},"Loading preview…");
   card.append(preview,element("p",{class:"mini catalog-path"},entry.frames?entry.frames+" frames"+(entry.fps?" · "+entry.fps+" fps":""):"Unpaired PNG · choose a grid before using it."));
@@ -698,7 +707,8 @@ function renderCatalog(){
     for(const o of list)if(o.isIntersecting){catalogObserver.unobserve(o.target);const task=map.get(o.target);if(task)queuePreview(task);}
   },{root:$("gallery"),rootMargin:"45px"});
   for(const entry of listed){
-    const card=element("article",{class:"catalog-card","data-active":String(entry===selectedEntry)}),b=element("button",{class:"catalog-select","aria-pressed":String(entry===selectedEntry),"aria-label":"Select "+entryLabel(entry)+" · "+(entry.sheetPath??entry.path)});
+    const source=manifestLabel(entry);
+    const card=element("article",{class:"catalog-card","data-active":String(entry===selectedEntry)}),b=element("button",{class:"catalog-select","aria-pressed":String(entry===selectedEntry),"aria-label":"Select "+entryLabel(entry)+" · "+(entry.sheetPath??entry.path)+(source?" · "+source:"")});
     if(entry.png){
       const cv=element("div",{class:"catalog-preview","aria-hidden":"true"},"◇");b.append(cv);
       const task={entry,cv,key};map.set(cv,task);
@@ -708,6 +718,7 @@ function renderCatalog(){
     heading.append(element("h3",{},entryLabel(entry)),element("span",{class:"catalog-flag","aria-label":badge?"Assigned to "+badge:""},badge));b.append(heading);
     const path=entry.sheetPath??entry.path,short=path.split("/").slice(-3).join("/");
     b.append(element("p",{class:"mini catalog-path",title:path},short));
+    if(source)b.append(element("p",{class:"mini catalog-path"},source));
     if(entry.png)b.append(element("p",{class:"mini"},entry.frames?entry.frames+" frames"+(entry.fps?" · "+entry.fps+" fps":""):"Unpaired PNG"));
     else b.append(element("p",{class:"mini catalog-danger"},entry.reason));
     b.onclick=e=>{selectCatalog(entry);if(e.detail&&matchMedia("(max-width: 720px)").matches)$("catalog-details").scrollIntoView({block:"nearest"});};
