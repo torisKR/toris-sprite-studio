@@ -1,4 +1,4 @@
-"""Local browser regression test: python tests/frame_editor.py [--binary /path/to/chrome]."""
+"""Local frame editor regression: python tests/frame_editor.py [--binary PATH] [--html STUDIO]."""
 import argparse
 import io
 import json
@@ -59,9 +59,41 @@ def upload(locator, name, data, mime="image/png"):
     locator.set_input_files(dict(name=name, mimeType=mime, buffer=data))
 
 
+def check_frame_downloads(page, dest, key, stem, sheet, box, edited_stem=None):
+    """A real download must identify the chosen clip and still contain its exact pixels."""
+    page.locator("#clip-b").select_option(key)
+    page.get_by_role("button", name="Revision frame 1", exact=True).click()
+    page.locator("#edit-b").click()
+    page.locator("#frame-prepare").click()
+    original = page.get_by_role("link", name="Download original PNG")
+    with page.expect_download() as event:
+        original.click()
+    dl = event.value
+    assert dl.suggested_filename == stem+".png", (key, dl.suggested_filename)
+    dl.save_as(dest/dl.suggested_filename)
+    crop = sheet.crop(box)
+    with Image.open(dest/dl.suggested_filename) as saved:
+        assert saved.size == crop.size and saved.tobytes() == crop.tobytes()
+
+    candidate, pixels = png(*crop.size, seed=91)
+    upload(page.locator("#frame-file"), "pose.png", candidate)
+    with page.expect_download() as event:
+        page.get_by_role("button", name="Download edited sheet").click()
+    dl = event.value
+    assert dl.suggested_filename == (edited_stem or stem)+".edited.png", (key, dl.suggested_filename)
+    assert len(dl.suggested_filename.encode("utf-8")) <= 255
+    dl.save_as(dest/dl.suggested_filename)
+    expected = sheet.copy()
+    expected.paste(Image.frombytes("RGBA", crop.size, pixels), box)
+    with Image.open(dest/dl.suggested_filename) as saved:
+        assert saved.size == sheet.size and saved.tobytes() == expected.tobytes()
+    page.keyboard.press("Escape")
+
+
 def run():
     parser = argparse.ArgumentParser()
     parser.add_argument("--binary")
+    parser.add_argument("--html", type=Path, default=ROOT/"web/index.html")
     args = parser.parse_args()
     w,h,x,y,cw,ch = 23,17,2,3,6,7
     src,pixels = png(w,h,14)
@@ -77,11 +109,11 @@ def run():
         page.on("pageerror", lambda err: errors.append(str(err)))
         page.on("request", lambda req: requests.append(req.url))
         page.on("download", lambda dl: downloads.append(dl.suggested_filename))
-        page.goto((ROOT/"web/index.html").as_uri())
+        page.goto(args.html.resolve().as_uri())
         page.wait_for_selector("#cv-b")
         def load_manifest(m):
             page.get_by_role("button",name="Import or configure revision sheet").click()
-            upload(page.locator("#png"), "artist.png", src)
+            upload(page.locator("#png"), m["game_input"], src)
             page.locator("#mode").select_option("manifest")
             upload(page.locator("#json"), "author.json", json.dumps(m).encode(), "application/json")
             page.locator("#apply").click()
@@ -130,7 +162,7 @@ def run():
         with page.expect_download() as event:
             page.locator("#frame-download").focus();page.keyboard.press("Enter")
         dl=event.value
-        assert dl.suggested_filename=="artist.frame-2.edited.png"
+        assert dl.suggested_filename=="artist.walk.frame-2.edited.png"
         out=path/dl.suggested_filename;dl.save_as(out);data=out.read_bytes()
         expected=bytearray(pixels)
         for dy in range(ch):
@@ -166,8 +198,48 @@ def run():
         page.keyboard.press("Escape")
         assert (folder/"artist.png").read_bytes()==src
         assert (folder/"manifest.json").read_text()==json.dumps(doc)
-        # Built-in demo also has retrievable original bytes; use a replacement of its true size.
+        # Filename-safe shortening must not merge distinct clip labels on the same sheet.
+        long = "반"*28
+        cases = [("달리기/왼쪽", "달리기_왼쪽~1"), ("달리기:왼쪽", "달리기_왼쪽~2"),
+                 (long+"가", long+"~3"), (long+"나", long+"~4"),
+                 ("Idle", "Idle~5"), ("idle", "idle~6"), ("점프", "점프"),
+                 ("Straße", "Straße~8"), ("STRAẞE", "STRAẞE~9")]
+        rows = {key: [dict(x=i*2, y=0, w=2, h=2)] for i,(key,_) in enumerate(cases)}
+        load_manifest({"game_input":"여우 시트.PNG", "frame_layout":{"rows":rows}})
+        source = Image.frombytes("RGBA", (w,h), pixels)
+        for i,(key,segment) in enumerate(cases):
+            check_frame_downloads(page, path, key, "여우_시트."+segment+".frame-1",
+                                  source, (i*2,0,i*2+2,2))
+        # Edited sheets previously retained long revision names, unlike the short original-frame names.
+        for color in ["blue", "red"]:
+            name = "lantern-fox-character-production-revision-"+color
+            load_manifest({"game_input":name+".png", "frame_layout":{"rows":{"walk":rows["점프"]}}})
+            check_frame_downloads(page, path, "walk", name[:28]+".walk.frame-1", source,
+                                  (12,0,14,2), edited_stem=name+".walk.frame-1")
+        # Preserve the trailing revision tag and every four-byte clip character at the 255-byte boundary.
+        key = "𐐁"*28
+        tail = "."+key+".frame-1"
+        room = 255-len((tail+".edited.png").encode("utf-8"))
+        for revision in ["-blue", "-red"]:
+            name = "𐐀"*53+revision
+            load_manifest({"game_input":name+".png", "frame_layout":{"rows":{key:rows["점프"]}}})
+            left = "𐐀"*((room-1)//2//4)
+            right = "𐐀"*((room-1-len(left.encode("utf-8"))-len(revision))//4)+revision
+            check_frame_downloads(page, path, key, name[:28]+tail, source, (12,0,14,2),
+                                  edited_stem=left+"~"+right+tail)
+        # Very long ASCII sources also keep their revision instead of silently losing it at character 100.
+        for revision in ["-blue", "-red"]:
+            name = "lantern-"+"x"*200+revision
+            load_manifest({"game_input":name+".png", "frame_layout":{"rows":{key:rows["점프"]}}})
+            half = (room-1)//2
+            check_frame_downloads(page, path, key, name[:28]+tail, source, (12,0,14,2),
+                                  edited_stem=name[:half]+"~"+name[-(room-1-half):]+tail)
+        # Built-in demo: walk and idle have a frame 1 on separate rows of the same sheet.
         page.locator("#reset").click();expect(page.locator("#study")).to_contain_text("DEMO")
+        with Image.open(ROOT/"examples/lantern-fox/lantern-fox-b.png") as demo:
+            for key,top in [("walk",64), ("idle",0)]:
+                check_frame_downloads(page, path, key, "lantern-fox-b."+key+".frame-1",
+                                      demo, (0,top,64,top+64))
         page.locator("#edit-a").click()
         upload(page.locator("#frame-file"),"demo-pose.png",png(64,64)[0])
         expect(page.locator("#frame-download")).to_be_enabled()
@@ -186,7 +258,7 @@ def run():
         assert not errors, errors
         assert not any(url.startswith(("http:","https:","ws:","wss:")) for url in requests)
         browser.close()
-        print("Frame editor passed: exact full RGBA and PNG metadata, manifest, stale inputs, keyboard, overlap, offline demo and separate download.")
+        print("Frame editor passed: exact full RGBA and PNG metadata, manifest, stale inputs, keyboard, overlap, offline demo and clip-specific downloads.")
 
 
 if __name__=="__main__":

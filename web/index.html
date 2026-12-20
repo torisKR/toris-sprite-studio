@@ -447,7 +447,23 @@ function makeFrameWorker(){
   const url=URL.createObjectURL(new Blob([code],{type:"text/javascript"}));
   try{return new Worker(url);}finally{URL.revokeObjectURL(url);}
 }
-function safeFrameName(text){return Array.from(text.replace(/[^\p{L}\p{N}._-]+/gu,"_")).slice(0,28).join("")||"sprite";}
+function safeFrameName(text,limit=28){return Array.from(text.replace(/[^\p{L}\p{N}._-]+/gu,"_")).slice(0,limit).join("")||"sprite";}
+function frameDownloadName({asset,index},edited=false){
+  const names=[...asset.clips.keys()],label=safeFrameName(asset.key);
+  const fold=name=>name.normalize().toLowerCase().toUpperCase().normalize(),target=fold(label);
+  const ambiguous=names.some(key=>key!==asset.key&&fold(safeFrameName(key))===target);
+  // A literal ~ cannot appear in a sanitized label; the manifest position distinguishes collisions.
+  const clip=ambiguous?label+"~"+(names.indexOf(asset.key)+1):label;
+  const tail="."+clip+".frame-"+(index+1)+(edited?".edited.png":".png");
+  const raw=asset.name.replace(/\.png$/i,""),sheet=safeFrameName(raw||(edited?"sheet":"sprite"),edited?Infinity:28);
+  // Fit a portable byte budget without cutting the clip, or a revision tag at the end of the sheet name.
+  const utf8=new TextEncoder(),bytes=s=>utf8.encode(s).length,room=255-bytes(tail);
+  if(bytes(sheet)<=room)return sheet+tail;
+  const take=(s,n)=>s.slice(0,utf8.encodeInto(s,new Uint8Array(n)).read);
+  const reverse=s=>Array.from(s).reverse().join("");
+  const left=take(sheet,Math.floor((room-1)/2)),right=reverse(take(reverse(sheet),room-1-bytes(left)));
+  return left+"~"+right+tail;
+}
 function prepareOriginal(){
   const edit=frameEdit,button=$("frame-prepare"),link=$("frame-original-download"),status=$("frame-extract-status");
   if(!edit||button.disabled||edit.extractWorker||edit.extractUrl)return;
@@ -461,7 +477,7 @@ function prepareOriginal(){
       if(!current())return;finish();
       if(data.error){status.textContent=data.error;return;}
       edit.extractUrl=URL.createObjectURL(data.blob);link.href=edit.extractUrl;
-      link.download=safeFrameName(edit.asset.name.replace(/\.png$/i,""))+"."+safeFrameName(edit.asset.key)+".frame-"+(edit.index+1)+".png";
+      link.download=frameDownloadName(edit);
       const hadFocus=document.activeElement===button;link.hidden=false;button.hidden=true;status.textContent="Original frame ready at "+edit.rect.w+" × "+edit.rect.h+" px.";
       if(hadFocus)link.focus();
     };
@@ -496,8 +512,7 @@ $("frame-close").onclick=()=>$("frame-editor").close();
 $("frame-editor").addEventListener("close",()=>{if(!$("frame-editor").open)closeFrameEditor();});
 $("frame-download").onclick=()=>{
   const e=frameEdit;if(!e?.blob)return;
-  const base=e.asset.name.replace(/\.png$/i,"").replace(/[^\p{L}\p{N}._-]+/gu,"_").slice(0,100)||"sheet";
-  const url=URL.createObjectURL(e.blob),a=element("a",{href:url,download:base+".frame-"+(e.index+1)+".edited.png"});
+  const url=URL.createObjectURL(e.blob),a=element("a",{href:url,download:frameDownloadName(e,true)});
   a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);$("frame-status").textContent="Download requested. Original files and comparison unchanged.";
 };
 
