@@ -42,6 +42,7 @@
 #shot-pack{width:min(660px,95vw);overflow:auto}
 #shot-list{list-style:none;margin:12px 0;padding:0}.shot-line{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
 .shot-thumb{width:48px;height:48px;object-fit:contain;background:var(--paper)}.shot-label{overflow-wrap:anywhere}.shot-label small{display:block;color:var(--muted)}.shot-actions{display:flex;flex-wrap:wrap;gap:4px}.shot-actions button{min-width:36px;min-height:36px}
+.shot-check{border-left:3px solid var(--teal);background:#eef2eb;padding:9px 12px;margin:10px 0;font-size:13px}.shot-check p+p,.shot-check details{margin-top:5px}.shot-check a{color:var(--teal)}.shot-check summary{cursor:pointer}.shot-label .check-result{font:600 12px/1.4 var(--sans);margin-top:3px}.check-result[data-level=match]{color:var(--teal)}.check-result[data-level=review],.check-result[data-level=outside]{color:#81400e}
 #shot-files{max-width:100%}#shot-download:not([hidden]){display:inline-block;color:var(--teal);font-weight:700;padding:8px}.shot-foot{display:flex;gap:8px;align-items:center;flex-wrap:wrap}#shot-status{overflow-wrap:anywhere;min-height:1.45em;margin:8px 0}
 @media(max-width:500px){.shot-line{grid-template-columns:48px minmax(0,1fr)}.shot-actions{grid-column:2}.shot-actions button{min-width:44px;min-height:44px}}
 </style></head><body>
@@ -53,10 +54,28 @@
 <footer class="foot"><span>LOCAL FILES ONLY · No uploads or remote generators</span><span class="guide">← → Step &nbsp; / &nbsp; Space Play</span></footer></main><p id="msg" role="status" class="message"></p>
 <dialog id="shot-pack" aria-labelledby="shot-title">
   <div class="catalog-head"><div><p class="eyebrow">LOCAL / DELIVERY</p><h2 id="shot-title">Screenshot pack</h2></div><button id="shot-close" type="button">Close</button></div>
-  <p class="sub">Arrange local screenshots, then download a numbered ZIP. Images and their original metadata stay intact. This does not resize images or check store requirements.</p>
+  <p class="sub">Arrange local screenshots, then download a numbered ZIP. Images and their original metadata stay intact. Nothing is resized or uploaded.</p>
   <label for="shot-files">Add screenshots</label>
   <input id="shot-files" type="file" multiple accept=".png,.jpg,.jpeg,image/png,image/jpeg" aria-describedby="shot-limits">
   <p id="shot-limits" class="mini">Static PNG or JPEG · up to 20 files, 16 MiB each, 64 MiB total · 16 megapixels per image.</p>
+  <label for="shot-profile">Compare with a store screenshot size</label>
+  <select id="shot-profile">
+    <option value="">Off · pack originals only</option>
+    <option value="iphoneIsland">App Store · iPhone, large Dynamic Island</option>
+    <option value="iphoneFace">App Store · iPhone, large Face ID</option>
+    <option value="ipad13">App Store · 13-inch iPad</option>
+    <option value="playPhone">Google Play · standard phone</option>
+  </select>
+  <div id="shot-check" class="shot-check" hidden>
+    <p id="shot-check-summary" aria-live="polite" aria-atomic="true"></p>
+    <p id="shot-check-target"></p>
+    <details id="shot-guidance"><summary>What this checks</summary>
+      <p>Only displayed pixel dimensions and the number of files in this queue. ZIP export is always independent. File size, color, transparency, content and store acceptance are not checked.</p>
+      <p id="shot-play-notes" hidden>English Play guidance allows a long side up to 2.3× the short side; Korean guidance lists 2×. Check Play Console in between. For recommendation formats, Google separately describes four app screenshots or three game screenshots at 9:16 portrait (1080 × 1920 or larger) or 16:9 landscape (1920 × 1080 or larger). For games, use three in one orientation. Those formats are not tested here.</p>
+      <p id="shot-sources-apple"><a href="https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications" target="_blank" rel="noopener noreferrer">Apple screenshot sizes ↗</a></p>
+      <p id="shot-sources-play" hidden>Play screenshot guidance: <a href="https://support.google.com/googleplay/android-developer/answer/9866151?hl=en" target="_blank" rel="noopener noreferrer">English ↗</a> · <a href="https://support.google.com/googleplay/android-developer/answer/9866151?hl=ko" target="_blank" rel="noopener noreferrer">Korean ↗</a></p>
+    </details>
+  </div>
   <p id="shot-summary" class="eyebrow"></p><ol id="shot-list" aria-label="Screenshot export order"></ol>
   <p id="shot-status" role="status"></p>
   <div class="shot-foot"><button id="shot-prepare" type="button" disabled>Prepare ZIP</button><a id="shot-download" download="screenshot-pack.zip" hidden>Download ZIP</a></div>
@@ -732,6 +751,27 @@ $("catalog-search").oninput=()=>{clearTimeout(filterTimer);filterTimer=setTimeou
 $("catalog-filter").oninput=()=>{clearTimeout(filterTimer);catalog.page=0;renderCatalog();};
 $("catalog-prev").onclick=()=>{catalog.page--;renderCatalog();};$("catalog-next").onclick=()=>{catalog.page++;renderCatalog();};
 
+// Orientation-neutral dimensions. See the user-facing source links; rules are a
+// snapshot, not a query against a store. Changing profiles never touches files.
+const shotProfiles = {
+  iphoneIsland: {pairs:[[1260,2736],[1290,2796],[1320,2868]]},
+  iphoneFace: {pairs:[[1242,2688],[1284,2778]]},
+  ipad13: {pairs:[[2048,2732],[2064,2752]]},
+  playPhone: {play:true}
+};
+function shotDimensionResult(profile,w,h){
+  const short=Math.min(w,h),long=Math.max(w,h);
+  if(!profile.play){
+    return profile.pairs.some(([a,b])=>short===a&&long===b)
+      ? ["match","Matches this device size."]
+      : ["outside","Different size. Choose another target or recapture at a listed size."];
+  }
+  if(short<320||long>3840)return ["outside","Outside range: each side must be 320–3840 px."];
+  if(10*long>23*short)return ["outside","Outside range: long side exceeds 2.3× the short side."];
+  if(long>2*short)return ["review","Review in Play Console: within 2.3:1 (English), above 2:1 (Korean)."];
+  return ["match","Dimensions match both Play guides."];
+}
+
 function setupScreenshotPack(){
   const modal=$("shot-pack"), picker=$("shot-files"), prepare=$("shot-prepare");
   const list=$("shot-list"), status=$("shot-status"), download=$("shot-download");
@@ -741,7 +781,27 @@ function setupScreenshotPack(){
     if(archiveUrl)URL.revokeObjectURL(archiveUrl);
     archiveUrl="";download.removeAttribute("href");download.hidden=true;
   }
+  const profilePicker=$("shot-profile");
+  function describeCheck(profile,results){
+    $("shot-check").hidden=!profile;
+    if(!profile)return;
+    const play=Boolean(profile.play),min=play?2:1,max=play?8:10,n=items.length;
+    $("shot-check-target").textContent=play
+      ? "Standard phone · 320–3840 px on each side. Ratios above 2:1 need a closer look."
+      : "Target pixels (either orientation): "+profile.pairs.map(([a,b])=>a+" × "+b).join(" / ")+".";
+    const count=n<min?"Add "+(min-n)+" more.":n>max?"Remove "+(n-max)+" for this set.":"Within count range.";
+    const found=key=>results.filter(([level])=>level===key).length;
+    const dimensions=n?" Dimensions: "+found("match")+" match · "+found("review")+" to review · "+found("outside")+" outside.":"";
+    const summary="Queue: "+n+" of "+min+"–"+max+" screenshots. "+count+dimensions;
+    // Avoid re-announcing the same summary on busy-state-only redraws.
+    if($("shot-check-summary").textContent!==summary)$("shot-check-summary").textContent=summary;
+    $("shot-play-notes").hidden=!play;$("shot-sources-play").hidden=!play;$("shot-sources-apple").hidden=play;
+  }
+  profilePicker.onchange=()=>drawList();
   function drawList(){
+    const profile=shotProfiles[profilePicker.value];
+    const results=profile?items.map(({w,h})=>shotDimensionResult(profile,w,h)):[];
+    describeCheck(profile,results);
     list.replaceChildren();
     picker.disabled=busy;prepare.disabled=busy||!items.length;
     $("shot-summary").textContent=items.length
@@ -753,6 +813,10 @@ function setupScreenshotPack(){
       const label=element("div",{class:"shot-label"});
       label.append(element("strong",{},(i+1)+". "+shot.file.name),
         element("small",{},shot.w+" × "+shot.h+" px · "+shot.ext.toUpperCase()));
+      if(profile){
+        const [level,message]=results[i];
+        label.append(element("small",{class:"check-result","data-level":level},message));
+      }
       const actions=element("div",{class:"shot-actions"});
       for(const [action,caption,spoken,unavailable] of [
         ["up","↑","Move earlier",i===0],["down","↓","Move later",i===items.length-1],
