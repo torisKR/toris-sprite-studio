@@ -22,6 +22,16 @@ def jpeg(name, size, rotate=False):
     return {"name": name + ".jpg", "mimeType": "image/jpeg", "buffer": data.getvalue()}
 
 
+def verify_zip(page, download, destination, fixtures):
+    with page.expect_download() as event:
+        download.click()
+    event.value.save_as(destination)
+    with zipfile.ZipFile(destination) as z:
+        assert z.testzip() is None
+        assert z.namelist() == [f"{i:02}-{f['name']}" for i, f in enumerate(fixtures, 1)]
+        assert [z.read(n) for n in z.namelist()] == [f["buffer"] for f in fixtures]
+
+
 def run():
     ap = argparse.ArgumentParser()
     ap.add_argument("--binary")
@@ -92,14 +102,7 @@ def run():
         expect(results).to_have_count(0)
         target.select_option("iphoneIsland")
         assert download.get_attribute("href") == original_url
-        with page.expect_download() as event:
-            download.click()
-        destination = Path(tmp) / "pack.zip"
-        event.value.save_as(destination)
-        with zipfile.ZipFile(destination) as z:
-            assert z.testzip() is None
-            assert z.namelist() == [f"{i:02}-{f['name']}" for i, f in enumerate(fixtures, 1)]
-            assert [z.read(n) for n in z.namelist()] == [f["buffer"] for f in fixtures]
+        verify_zip(page, download, Path(tmp) / "pack.zip", fixtures)
 
         # Reorder then remove: result follows the file, count/summary recalculate.
         rows.nth(8).get_by_role("button", name="Move earlier", exact=False).click()
@@ -125,6 +128,34 @@ def run():
         opener.click()
         assert target.input_value() == ""
         expect(rows).to_have_count(0)
+
+        # A separate medium profile uses the same count guidance as other Apple sets.
+        target.select_option(label="App Store · iPhone, medium Dynamic Island")
+        expect(summary).to_contain_text("Queue: 0 of 1–10 screenshots")
+        expect(summary).to_contain_text("Add 1 more")
+        expect(dialog.locator("#shot-check-target")).to_contain_text("large Face ID screenshots are scaled")
+        expect(dialog.locator("#shot-check-target")).to_contain_text("1179 × 2556 / 1206 × 2622")
+        medium = [jpeg(name, dims) for name, dims in [
+            ("exact-a-portrait", (1179, 2556)), ("exact-a-landscape", (2556, 1179)),
+            ("exact-b-portrait", (1206, 2622)), ("exact-b-landscape", (2622, 1206)),
+            ("miss-a-portrait", (1178, 2556)), ("miss-a-landscape", (2556, 1180)),
+            ("miss-b-portrait", (1206, 2621)), ("miss-b-landscape", (2623, 1206)),
+            ("mixed-pair", (1179, 2622)), ("large-island", (1320, 2868)),
+        ]]
+        picker.set_input_files(medium)
+        expect(results).to_have_count(len(medium))
+        assert levels() == ["match"] * 4 + ["outside"] * 6
+        expect(summary).to_contain_text("4 match · 0 to review · 6 outside")
+        expect(summary).to_contain_text("Within count range")
+        target.select_option("iphoneIsland")
+        assert levels() == ["outside"] * 9 + ["match"]
+        expect(dialog.locator("#shot-check-target")).not_to_contain_text("scaled")
+        prepare.click()
+        expect(download).to_be_visible()
+        prepared_url = download.get_attribute("href")
+        target.select_option("iphoneIslandMedium")
+        assert download.get_attribute("href") == prepared_url
+        verify_zip(page, download, Path(tmp) / "medium.zip", medium)
         assert not remote, remote
         assert not errors, errors
         browser.close()

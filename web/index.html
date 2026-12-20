@@ -62,6 +62,7 @@
   <select id="shot-profile">
     <option value="">Off · pack originals only</option>
     <option value="iphoneIsland">App Store · iPhone, large Dynamic Island</option>
+    <option value="iphoneIslandMedium">App Store · iPhone, medium Dynamic Island</option>
     <option value="iphoneFace">App Store · iPhone, large Face ID</option>
     <option value="ipad13">App Store · 13-inch iPad</option>
     <option value="playPhone">Google Play · standard phone</option>
@@ -755,6 +756,7 @@ $("catalog-prev").onclick=()=>{catalog.page--;renderCatalog();};$("catalog-next"
 // snapshot, not a query against a store. Changing profiles never touches files.
 const shotProfiles = {
   iphoneIsland: {pairs:[[1260,2736],[1290,2796],[1320,2868]]},
+  iphoneIslandMedium: {pairs:[[1179,2556],[1206,2622]],note:"Apple notes that large Face ID screenshots are scaled when these sizes are not provided."},
   iphoneFace: {pairs:[[1242,2688],[1284,2778]]},
   ipad13: {pairs:[[2048,2732],[2064,2752]]},
   playPhone: {play:true}
@@ -788,7 +790,7 @@ function setupScreenshotPack(){
     const play=Boolean(profile.play),min=play?2:1,max=play?8:10,n=items.length;
     $("shot-check-target").textContent=play
       ? "Standard phone · 320–3840 px on each side. Ratios above 2:1 need a closer look."
-      : "Target pixels (either orientation): "+profile.pairs.map(([a,b])=>a+" × "+b).join(" / ")+".";
+      : "Target pixels (either orientation): "+profile.pairs.map(([a,b])=>a+" × "+b).join(" / ")+"."+(profile.note?" "+profile.note:"");
     const count=n<min?"Add "+(min-n)+" more.":n>max?"Remove "+(n-max)+" for this set.":"Within count range.";
     const found=key=>results.filter(([level])=>level===key).length;
     const dimensions=n?" Dimensions: "+found("match")+" match · "+found("review")+" to review · "+found("outside")+" outside.":"";
