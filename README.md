@@ -14,9 +14,11 @@ Open [web/index.html](web/index.html) from a **downloaded** copy in a modern des
 
 1. Compare the **walk** in A (six poses) with the **walk** in B (eight poses). Look for the moving lantern in B.
 2. Set the review speed to **12 FPS** and your target to **12 frames**. B has eight frames, plays in about 0.67 seconds and needs four more to fill a one-second plan. Faster playback changes the time, not the number of poses.
-3. Load a local PNG and its matching component-row manifest on each side to compare your own two exports. Select the **same state** on each side. Without a manifest, describe the sheet's uniform grid and the number of cells actually used.
+3. Load a local PNG and its matching component-row manifest on each side to compare your own two exports. Select the **same state** on each side. Use **Uniform grid** without a manifest only if the clip fills consecutive cells from the top left. **Used cells** keeps the first N cells, left to right and then down; it cannot select a later row or skip gaps.
 4. Keep added sheets in the **Session shelf** and use **Use in A** / **Use in B** to switch revisions without selecting the same PNG again. Up to 16 sheets fit in the shelf, including the two demo entries. Refreshing or closing the tab clears the shelf; **Remove** does not delete a file.
 5. Click **Export plan** for a local JSON summary of the selected files, states, rates and frame counts. The plan includes filenames and any known project-relative gallery paths, but no pixels. It is a report, not a restorable project.
+
+For example, Lantern Fox A has four idle poses and two empty cells on its first row, then six walk poses on its second. Entering 10 in **Used cells** includes both blanks and leaves out the last two walk poses. To preview the walk, import the sheet with its [matching JSON](examples/lantern-fox/lantern-fox-a.json) and choose **walk**. For a count without playback, use the [CLI row example](#rust-cli).
 
 ## Pack screenshots for delivery
 
