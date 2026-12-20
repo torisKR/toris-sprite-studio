@@ -149,3 +149,56 @@ fn inspect_does_not_modify_source() {
     ok(&["inspect", p.to_str().unwrap(), "--cols", "6", "--rows", "2"]);
     assert_eq!(before, fs::read(p).unwrap());
 }
+
+#[test]
+fn compare_padding_advice_names_the_correct_input_option() {
+    let args = [
+        "compare",
+        A,
+        B,
+        "--old-grid",
+        "6x2",
+        "--old-row",
+        "2",
+        "--new-grid",
+        "8x2",
+        "--new-row",
+        "2",
+    ];
+    for json in [false, true] {
+        let mut cmd = args.to_vec();
+        if json {
+            cmd.push("--json");
+        }
+        let out = ok(&cmd);
+        let (old, new) = out
+            .split_once(if json { "\"current\":" } else { "Current:" })
+            .unwrap();
+        assert!(old.contains("--old-used") && !old.contains("--new-used"));
+        assert!(new.contains("--new-used") && !new.contains("--old-used"));
+        assert!(!out.contains("set --used "));
+
+        cmd.extend(["--old-used", "5"]);
+        let out = ok(&cmd);
+        assert!(!out.contains("--old-used") && out.contains("--new-used"));
+        cmd.extend(["--new-used", "7"]);
+        let out = ok(&cmd);
+        assert!(!out.contains("--old-used") && !out.contains("--new-used"));
+        if json {
+            assert!(out.contains("\"frames\":5") && out.contains("\"frames\":7"));
+            assert!(out.contains("\"frame_delta\":2"));
+        } else {
+            assert!(out.contains("5 frames / 6 slots") && out.contains("7 frames / 8 slots"));
+        }
+    }
+}
+
+#[test]
+fn inspect_padding_advice_keeps_its_own_option_and_suppression() {
+    let args = ["inspect", A, "--cols", "6"];
+    assert!(ok(&args).contains("set --used "));
+    let mut explicit = args.to_vec();
+    explicit.extend(["--used", "6", "--json"]);
+    assert!(ok(&explicit).contains("\"warnings\":[]"));
+    assert!(ok(&["inspect", A, "--json"]).contains("\"warnings\":[]"));
+}

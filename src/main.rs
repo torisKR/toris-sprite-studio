@@ -1,6 +1,6 @@
 //! Thin offline CLI. No network listener, external browser launch or service account.
 #![forbid(unsafe_code)]
-use sprite_studio::{inspect, Grid, Options, Report};
+use sprite_studio::{inspect_with_used_option, Grid, Options, Report};
 use std::{env, fs::OpenOptions, io::Write, path::Path, process::ExitCode};
 const HELP:&str="sprite-studio 0.1.0 | Offline sprite inspection and comparison
 
@@ -9,7 +9,8 @@ const HELP:&str="sprite-studio 0.1.0 | Offline sprite inspection and comparison
   sprite-studio compare OLD NEW [--old-grid CxR] [--new-grid CxR] [--old-row N] [--new-row N] [--old-used U] [--new-used U] [--fps F] [--target T] [--json]
 
 PATH is a static PNG sheet or a folder of equally sized frame PNGs.
-Row numbers start at 1. A grid counts row-major slots, not detected motion; --used excludes trailing padding.
+Row numbers start at 1. A grid counts row-major slots, not detected motion.
+To exclude trailing padding, use --used with inspect, or --old-used / --new-used with compare.
 Folders read only direct .png files, in case-sensitive numeric filename order.
 FPS (1..120, default 12) changes playback duration, not frame count.
 Target is your plan (1..4096), not a model limit. For named sprite-gen clips,
@@ -147,9 +148,15 @@ fn run(args: Vec<String>) -> Result<(), String> {
             rows: rows.unwrap_or(1),
         });
     }
-    let old = inspect(Path::new(&rest[0]), a).map_err(|e| format!("first input: {e}"))?;
+    let old = inspect_with_used_option(
+        Path::new(&rest[0]),
+        a,
+        if compare { "--old-used" } else { "--used" },
+    )
+    .map_err(|e| format!("first input: {e}"))?;
     if compare {
-        let new = inspect(Path::new(&rest[1]), b).map_err(|e| format!("second input: {e}"))?;
+        let new = inspect_with_used_option(Path::new(&rest[1]), b, "--new-used")
+            .map_err(|e| format!("second input: {e}"))?;
         let delta = new.plan.used as i32 - old.plan.used as i32;
         if json {
             println!("{{\"schema_version\":1,\"previous\":{},\"current\":{},\"frame_delta\":{},\"same_cell_size\":{}}}",old.json(),new.json(),delta,old.cell==new.cell);
