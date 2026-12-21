@@ -80,6 +80,10 @@ The browser shows pixels; the CLI inspects PNG **containers and dimensions** and
 
 [Aseprite](https://aseprite.org/docs/animation/) is where you draw and time an animation. [sprite-gen](https://github.com/aldegad/sprite-gen) can produce an atlas and curate candidates inside its own run. This independent studio starts **after export**: keep a known-good revision on A, try another source on B, and discuss a specific frame budget without installing either tool. A common name is not a universal format; see [compatibility](THIRD_PARTY.md).
 
+## Reverse the comparison without reloading
+
+Choose **Swap A / B** to exchange the two open sheets and their selected clips. Playback pauses on the same numbered frame, even when one track has no source there. The target and review FPS stay the same, but revision coverage and the B entry in an exported plan now describe the new revision. The shelf and original files are unchanged.
+
 ## Build on it
 
 The Rust library (`src/lib.rs`) owns grid arithmetic, ordering, PNG structure checks and report values. `src/main.rs` exposes those as a CLI. `web/index.html` is the self-contained interactive player; it does not require a local web server. [Contributing](CONTRIBUTING.md) explains how to propose a new adapter with a shareable fixture.

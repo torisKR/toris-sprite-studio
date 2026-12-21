@@ -35,6 +35,7 @@
 .catalog-scopes{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 0}
 .catalog-pager{justify-content:center}.catalog-pager button{min-height:38px}
 .catalog-browse-tip{font-size:12px;color:var(--muted);margin:4px 0 0}
+#swap-sides{min-height:36px}@media(pointer:coarse){#swap-sides{min-height:44px}}
 .catalog-danger{color:#832f28}
 @media(max-width:720px){.catalog-workspace{grid-template-columns:1fr}.catalog-inspector{position:static;grid-row:1}.catalog-focus-hero{height:114px}.catalog-focus-hero canvas{max-height:95px}.catalog-assign button{min-height:44px}.catalog-select{min-height:98px}.gallery-dialog{padding:13px}.catalog-items{grid-template-columns:repeat(auto-fill,minmax(min(139px,100%),1fr))}}
 .original-export{margin:0 0 14px}.original-export button,.original-export a{display:inline-block;min-height:36px;padding:8px}.original-export a{color:var(--teal);font-weight:650}.original-export [hidden]{display:none}.original-export .mini{margin:4px 0;overflow-wrap:anywhere}
@@ -274,10 +275,28 @@ function togglePlay(){
   }state.raf=requestAnimationFrame(tick);
 }
 let toast;function announce(t){$("msg").textContent=t;clearTimeout(toast);toast=setTimeout(()=>{$("msg").textContent="";},2600);}
+// Slot roles are reversible; the session shelf and the common review settings are not.
+const swapSides=element("button",{id:"swap-sides",type:"button",class:"small-btn","aria-label":"Swap reference A and revision B"},"Swap A / B");
+swapSides.disabled=true;
+$("study").after(swapSides);
+swapSides.onclick=()=>{
+  if(!state.assets.every(Boolean)||document.querySelector("dialog[open]"))return;
+  pause();
+  [state.assets[0],state.assets[1]]=[state.assets[1],state.assets[0]];
+  // The end is max(target,A length,B length), so the same absolute frame is still in range.
+  // Do not adopt a source FPS or reset the playhead when reversing the two roles.
+  buildCards();renderAll();
+  announce("A and B swapped. Review settings and frame position are unchanged.");
+};
+let demoLoading=false;
 async function loadDemo(notify){
-  pause();const list=await Promise.all(keys.map(async k=>{const found=shelf.find(a=>a.demo===k);if(found)return {...found,key:"walk"};const d=DEMO[k],img=await imageLoad(d.png);return {name:d.m.game_input,img,source:d.png,raw:d.m,clips:manifestClips(d.m,img.naturalWidth,img.naturalHeight),key:"walk",grid:null,demo:k};}));
-  if(!notify)for(const a of list)remember(a);renderShelf();
-  state.assets=list;state.frame=0;state.target=12;state.fps=12;state.isDemo=true;$("fps").value=12;$("target").value=12;$("budget-error").textContent="";for(const k of ["fps","target"])$(k).setAttribute("aria-invalid","false");buildCards();renderAll();if(notify)announce("Original Lantern Fox demo loaded.");
+  if(demoLoading)return;
+  demoLoading=true;swapSides.disabled=true;
+  try{
+    pause();const list=await Promise.all(keys.map(async k=>{const found=shelf.find(a=>a.demo===k);if(found)return {...found,key:"walk"};const d=DEMO[k],img=await imageLoad(d.png);return {name:d.m.game_input,img,source:d.png,raw:d.m,clips:manifestClips(d.m,img.naturalWidth,img.naturalHeight),key:"walk",grid:null,demo:k};}));
+    if(!notify)for(const a of list)remember(a);renderShelf();
+    state.assets=list;state.frame=0;state.target=12;state.fps=12;state.isDemo=true;$("fps").value=12;$("target").value=12;$("budget-error").textContent="";for(const k of ["fps","target"])$(k).setAttribute("aria-invalid","false");buildCards();renderAll();if(notify)announce("Original Lantern Fox demo loaded.");
+  }finally{demoLoading=false;swapSides.disabled=!state.assets.every(Boolean);}
 }
 function modeChanged(){
   const man=$("mode").value==="manifest";$("manifest-fields").hidden=!man;$("grid-fields").hidden=man;
