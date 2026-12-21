@@ -38,6 +38,10 @@ Select an existing pose in the timeline, then choose **Try replacement…** on A
 
 For exact RGBA preservation (including color values under transparent pixels), both images must be static, non-interlaced, 8-bit RGBA PNGs, at most 4 megapixels and 16 MiB each, with matching color metadata. Source text, physical dimensions and supported color chunks are retained; files with other chunk types are rejected rather than silently dropping metadata. Previewing other supported formats in the workbench is unaffected. The editor requires local Web Workers and browser compression streams; no model, server or account is involved.
 
+## Check sprite size across versions
+
+In **Preview scale**, choose **Same pixel scale** so a 32 px frame appears half as wide as a 64 px frame, even if the sheets use different grids. The stage uses one scale that fits the largest dimensions across both selected clips, so poses do not jump in size as the playhead moves. Each frame rectangle is still centered independently; this does not align by a character's pivot or opaque pixels. **Fit each frame** restores the default. This setting is only for the side-by-side preview and does not change plan data, frame downloads, or source files.
+
 ## Find existing exports in a project folder
 
 Click **Browse folder** and select a project folder, or the parent that contains your projects. The picker gives the app only the files within that folder, including nested folders. The catalog lists each supported manifest's **named clip**, its relative paths, frame count and source FPS when present. Search and filter the results, then choose **Open in A** or **Open in B**. A previous baseline can stay open while you try different candidates.
