@@ -243,6 +243,87 @@ def stale_error_after_reopen(page):
     expect(page.locator('#clip-b')).to_have_value('walk')
 
 
+def keyboard_apply_return(page):
+    # Slot identity belongs to the role, even after swapping the original art.
+    page.locator('#swap-sides').click()
+    for side, slot in [('reference', 'a'), ('revision', 'b')]:
+        opener = page.get_by_role('button', name=f'Import or configure {side} sheet')
+        opener.focus()
+        page.keyboard.press('Enter')
+        page.locator('#apply').focus()
+        page.keyboard.press('Enter')
+        expect(page.locator('#importer')).to_be_hidden()
+        expect(opener).to_be_focused()
+        page.keyboard.press('Tab')
+        expect(page.locator(f'#clip-{slot}')).to_be_focused()
+        opener.focus()
+        page.keyboard.press('Enter')
+        page.keyboard.press('Escape')
+        expect(opener).to_be_focused()
+
+    # Some pointer interactions do not focus the clicked opener. Keep native
+    # return to a still-connected control rather than forcing focus to a slot.
+    page.locator('#target').focus()
+    opener.evaluate("el => el.addEventListener('mousedown', e => e.preventDefault(), {once:true})")
+    opener.click()
+    page.locator('#apply').click()
+    expect(page.locator('#target')).to_be_focused()
+
+
+def keyboard_validation_focus(page):
+    open_import(page, 'revision')
+    for moved in (False, True):
+        name = f'invalid-{moved}.json'
+        hold_manifest_read(page, name)
+        upload(page, '#json', name, b'not JSON', 'application/json')
+        page.locator('#apply').focus()
+        page.keyboard.press('Enter')
+        expect(page.locator('html')).to_have_attribute('data-read-held', 'yes')
+        expect(page.locator('#apply')).to_be_disabled()
+        if moved:
+            page.locator('#json').focus()
+        else:
+            # Repeated keyboard activation while reading cannot submit twice.
+            page.keyboard.press('Enter')
+            expect(page.locator('#apply')).to_be_focused()
+            expect(page.locator('#import-err')).to_be_empty()
+        finish_read(page)
+        expect(page.locator('#importer')).to_be_visible()
+        expect(page.locator('#import-err')).to_have_text('Manifest is not valid JSON.')
+        expect(page.locator('#json' if moved else '#apply')).to_be_focused()
+        expect(page.locator('#shelf-asset option')).to_have_count(2)
+        page.locator('html').evaluate('el => delete el.dataset.readHeld')
+    page.keyboard.press('Escape')
+    expect(page.get_by_role('button', name='Import or configure revision sheet')).to_be_focused()
+
+
+def gallery_grid_return(page):
+    # An unpaired gallery PNG opens the same importer, but its opener is the
+    # persistent Browse folder control, not the assignment button in a hidden dialog.
+    with tempfile.TemporaryDirectory() as tmp:
+        project = Path(tmp) / 'project'
+        project.mkdir()
+        (project / 'tile.png').write_bytes((FIXTURES / 'lantern-fox-a.png').read_bytes())
+        browse = page.get_by_role('button', name='Browse folder')
+        for accept in (False, True):
+            browse.focus()
+            page.keyboard.press('Enter')
+            if not accept:
+                page.locator('#gallery-folder').set_input_files(project)
+            tile = page.get_by_role('button', name='Select tile.png', exact=False)
+            tile.focus()
+            page.keyboard.press('Shift+Enter')
+            page.keyboard.press('Enter')
+            expect(page.locator('#importer')).to_be_visible()
+            page.locator('#apply' if accept else '#cancel').focus()
+            page.keyboard.press('Enter')
+            expect(page.locator('#importer')).to_be_hidden()
+            expect(browse).to_be_focused()
+        page.keyboard.press('Tab')
+        expect(page.locator('#shot-open')).to_be_focused()
+
+
+
 def run():
     parser = argparse.ArgumentParser()
     parser.add_argument('--binary')
@@ -251,7 +332,7 @@ def run():
     args = parser.parse_args()
     with sync_playwright() as runner:
         browser = runner.chromium.launch(executable_path=args.binary, args=['--disable-gpu'])
-        for test in [changed_manifest,
+        for test in [keyboard_apply_return, keyboard_validation_focus, gallery_grid_return, changed_manifest,
                      lambda p: chooser_open_before_read_finishes(p, 'replace'),
                      dismiss_chooser_during_png_read,
                      lambda p: chooser_open_before_read_finishes(p, 'same-file'),
@@ -274,7 +355,7 @@ def run():
             assert not errors and not external, (errors, external)
             page.close()
         browser.close()
-    print('PASS: pending chooser replacement/dismissal/same file, changed manifest/PNG/grid, stale error, exact retry, no network.')
+    print('PASS: keyboard import, validation and gallery focus return; pending chooser replacement/dismissal/same file, changed manifest/PNG/grid, stale error, exact retry, no network.')
 
 
 if __name__ == '__main__':

@@ -62,6 +62,7 @@
 .wipe-heading{display:flex;justify-content:space-between;align-items:center;gap:5px}#wipe-close{min-height:44px}#wipe-readout{font-variant-numeric:tabular-nums}
 @media(max-width:440px),(max-height:650px){#wipe{padding:12px}.wipe-image{width:min(100%,calc(35dvh * var(--aspect)))}}
 #wipe-context,#wipe-reason{overflow-wrap:anywhere}.wipe-actions{display:flex;flex-wrap:wrap;gap:5px}
+#apply[aria-disabled="true"]{opacity:.55;cursor:not-allowed}
 </style></head><body>
 <header><div class="shell top"><div class="brand"><span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" width="23" height="23" fill="currentColor"><path d="M2 8h5V4h11v4h4v9h-5v4H6v-4H2zm5 1v7h10V9zm2 1h3v3H9z"/></svg></span>Sprite Studio <span class="namebar tag">Workbench</span></div><div class="tag live"><span class="led"></span>Offline workspace</div></div></header>
 <main class="shell"><div class="intro"><div><p class="eyebrow"><span class="section-no">LAB / 01</span> MOTION STUDIES</p><h1>Sprite comparison</h1><p>Compare two revisions on one clock. Plan the frames still to draw.</p></div><div class="tools"><button id="gallery-open">Browse folder</button><button id="shot-open" type="button">Screenshot pack</button><button id="reset">Load demo</button><button id="export">Export plan ↓</button></div></div>
@@ -292,7 +293,7 @@ function buildCards(){
   keys.forEach((k,i)=>{
     const a=state.assets[i];const group=element("section",{class:"sheet","aria-label":roles[i]+" sprite"});
     const head=element("div",{class:"sheet-head"}),tag=element("span",{class:"sheet-tag"});
-    tag.append(element("b",{class:"mark "+k},k.toUpperCase()),element("span",{class:"role"},roles[i]));const open=element("button",{class:"small-btn","aria-label":"Import or configure "+roles[i].toLowerCase()+" sheet"},"Import…");
+    tag.append(element("b",{class:"mark "+k},k.toUpperCase()),element("span",{class:"role"},roles[i]));const open=element("button",{id:"import-"+k,class:"small-btn","aria-label":"Import or configure "+roles[i].toLowerCase()+" sheet"},"Import…");
     open.onclick=()=>openImporter(i);head.append(tag,open);
     const stage=element("div",{class:"stage","data-side":k});stage.append(element("canvas",{id:"cv-"+k,role:"img","aria-label":roles[i]+" frame preview"}),element("span",{id:"no-"+k,class:"missing",hidden:""},"No source frame"),element("span",{class:"stage-note",id:"pos-"+k}));
     const foot=element("div",{class:"sheet-foot"}),details=element("div",{class:"sheet-foot-details"}),sel=element("select",{class:"clip-sel","aria-label":roles[i]+" animation state",id:"clip-"+k});
@@ -444,7 +445,7 @@ function modeChanged(){
   $("mismatch-box").hidden=true;$("mismatch").checked=false;$("import-err").textContent="";
 }
 // Only one decode at a time. A changed or reopened form supersedes its old read.
-let importSession=0,readingSession=null;
+let importSession=0,readingSession=null,importReturnId=null;
 const currentImport=session=>session===importSession&&$("importer").open;
 function supersedeImport(){
   if(readingSession!==importSession)return;
@@ -458,6 +459,8 @@ for(const id of ["png","json"])$(id).addEventListener("click",e=>{
   if(!e.defaultPrevented&&!e.currentTarget.disabled)supersedeImport();
 });
 function openImporter(i){
+  // Only replace native focus restoration when applying will remove its old stage button.
+  const trigger=$("import-"+keys[i]);importReturnId=document.activeElement===trigger?trigger.id:null;
   importSession++;pause();state.side=i;pendingGalleryFile=null;const a=state.assets[i];$("import-form").reset();$("import-err").textContent="";$("dialog-title").textContent="Import "+roles[i].toLowerCase()+" "+keys[i].toUpperCase();
   $("import-status").textContent=readingSession===null?"":"Finishing a previous file read. This layout has not been applied.";
   $("current-png").textContent="Current: "+a.name+" · "+a.img.naturalWidth+" × "+a.img.naturalHeight+" px";
@@ -466,7 +469,8 @@ function openImporter(i){
 $("importer").addEventListener("close",()=>{if(!$("importer").open)pendingGalleryFile=null;});
 async function applyImport(event){
   event.preventDefault();if(readingSession!==null)return;
-  readingSession=importSession;$("apply").disabled=true;$("import-err").textContent="";$("import-status").textContent="Reading the selected layout…";
+  // The session lock prevents duplicate submits. Keep the busy trigger focusable during validation.
+  readingSession=importSession;$("apply").setAttribute("aria-disabled","true");$("import-err").textContent="";$("import-status").textContent="Reading the selected layout…";
   try{
     const session=importSession,i=state.side,prev=state.assets[i],file=$("png").files[0]??pendingGalleryFile?.png,mf=$("json").files[0];const img=file?await readPng(file):prev.img;
     const paths=pendingGalleryFile&&pendingGalleryFile.png===file?{sheetPath:pendingGalleryFile.path}:!file?{sheetPath:prev.sheetPath}:{};
@@ -490,10 +494,12 @@ async function applyImport(event){
     }
     const next={img,name,clips,raw,grid,source:file??prev.source,...paths,key:clips.has(prev.key)?prev.key:clips.keys().next().value};remember(next);
     state.assets[i]=next;renderShelf(next.id);state.isDemo=false;
-    state.frame=0;adoptFps(i);buildCards();renderAll();$("importer").close();announce(roles[i]+" sheet ready.");
+    state.frame=0;adoptFps(i);buildCards();renderAll();$("importer").close();
+    if(importReturnId)$(importReturnId)?.focus({preventScroll:true});
+    announce(roles[i]+" sheet ready.");
   }catch(e){if(currentImport(readingSession))$("import-err").textContent=e.message;}
   finally{
-    const changed=readingSession!==importSession;readingSession=null;$("apply").disabled=false;
+    const changed=readingSession!==importSession;readingSession=null;$("apply").removeAttribute("aria-disabled");
     $("import-status").textContent=$("importer").open&&changed?"Ready. Choose Apply layout to use your current selection.":"";
   }
 }
