@@ -27,6 +27,84 @@ def sample(fmt, size, color, rotated=False):
     return data.getvalue()
 
 
+def check_selection_recovery(browser, html, image):
+    # Real focus changes when the browser's file chooser returns, not a synthetic change event.
+    # Twelve rows put the queue footer far below the picker on both small and large screens.
+    fixtures = [{"name": f"shot-{i}.png", "mimeType": "image/png", "buffer": image} for i in range(12)]
+    broken = {"name": "broken-shot.png", "mimeType": "image/png", "buffer": b"not a picture"}
+    for width, height, mobile in [(320, 568, True), (960, 720, False)]:
+        page = browser.new_page(viewport={"width": width, "height": height}, has_touch=mobile, is_mobile=mobile)
+        page.set_default_timeout(4000)
+        errors, remote, choosers = [], [], []
+        page.on("filechooser", lambda chooser: choosers.append(chooser))  # keep interception active between consecutive retries
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.on("request", lambda r: remote.append(r.url) if r.url.startswith(("http:", "https:")) else None)
+        page.goto(html.resolve().as_uri())
+        opener = page.get_by_role("button", name="Screenshot pack", exact=True)
+        opener.focus(); page.keyboard.press("Enter"); page.keyboard.press("Tab")
+        dialog = page.get_by_role("dialog", name="Screenshot pack")
+        picker = dialog.get_by_label("Add screenshots")
+        selection = dialog.get_by_role("status", name="Screenshot selection")
+        rows = dialog.get_by_role("listitem")
+        target = dialog.get_by_label("Compare with a store screenshot size")
+        expect(picker).to_be_focused()
+
+        def choose(files, tap=False):
+            with page.expect_file_chooser() as event:
+                if tap:
+                    picker.tap()
+                else:
+                    page.keyboard.press("Enter")
+            event.value.set_files(files)
+
+        def visible_at_picker():
+            assert selection.evaluate("""e => {
+              const s=e.getBoundingClientRect(), p=document.querySelector('#shot-files').getBoundingClientRect(),
+                d=e.closest('dialog').getBoundingClientRect();
+              return p.top>=d.top && p.bottom<=s.top && s.bottom<=d.bottom && s.top>=0 && s.bottom<=innerHeight;
+            }"""), "The picker and its feedback must be visible together without scrolling."
+
+        choose(fixtures, tap=mobile)
+        expect(selection).to_have_text("Added 12 screenshots.")
+        expect(rows).to_have_count(12); expect(picker).to_be_focused(); visible_at_picker()
+        # Atomic rejection must leave the old queue and an existing prepared ZIP usable.
+        dialog.get_by_role("button", name="Prepare ZIP").click()
+        download = dialog.get_by_role("link", name="Download ZIP")
+        expect(download).to_be_focused()
+        old_url = download.get_attribute("href")
+        expect(picker).to_be_enabled()
+        picker.focus(); expect(picker).to_be_focused()
+        choose([fixtures[0], broken])
+        expect(selection).to_contain_text("broken-shot.png"); expect(selection).to_contain_text("No files")
+        expect(rows).to_have_count(12); expect(picker).to_be_focused(); visible_at_picker()
+        assert download.get_attribute("href") == old_url
+        choose(fixtures[:9])  # 21 total: synchronous rejection should be reported at the same place.
+        expect(selection).to_contain_text("20 screenshots"); visible_at_picker(); expect(picker).to_be_focused()
+        choose([{**broken, "buffer": image}])  # retry under the same name using Enter, without refocusing
+        expect(selection).to_have_text("Added 1 screenshot.")
+        expect(rows).to_have_count(13); expect(download).not_to_be_visible(); expect(picker).to_be_focused()
+
+        # If the user tabs to another control during a delayed read, completion must not pull focus back.
+        page.evaluate("""() => {
+          const read=Blob.prototype.arrayBuffer;
+          Blob.prototype.arrayBuffer=function(){
+            if(this.size!==8)return read.call(this); Blob.prototype.arrayBuffer=read;
+            return new Promise(resolve=>{window.finishSelectionRead=()=>resolve(read.call(this));});
+          };
+        }""")
+        choose(fixtures[:1])
+        page.wait_for_function("typeof window.finishSelectionRead==='function'")
+        page.keyboard.press("Tab"); expect(target).to_be_focused()
+        page.evaluate("window.finishSelectionRead()")
+        expect(rows).to_have_count(14); expect(target).to_be_focused()
+        page.keyboard.press("Escape"); expect(opener).to_be_focused()
+        opener.click(); expect(selection).to_be_empty(); expect(rows).to_have_count(14)
+        assert len(choosers) == 5
+        assert not errors, errors
+        assert not remote, remote
+        page.close()
+
+
 def run():
     ap = argparse.ArgumentParser()
     ap.add_argument("--binary")
@@ -51,7 +129,7 @@ def run():
         prepare = dialog.get_by_role("button", name="Prepare ZIP")
         download = dialog.get_by_role("link", name="Download ZIP")
         rows = dialog.get_by_role("listitem")
-        status = dialog.get_by_role("status")
+        status = dialog.get_by_role("status", name="Screenshot selection")
         expect(prepare).to_be_disabled()
         picker.set_input_files([
             {"name": "첫 장.png", "mimeType": "image/png", "buffer": one},
@@ -146,9 +224,12 @@ def run():
         page.keyboard.press("Escape")
         assert not errors, errors
         assert not remote, remote
+        recovery_image = io.BytesIO()
+        Image.new("RGB", (31, 47), "teal").save(recovery_image, "PNG")
+        check_selection_recovery(browser, args.html, recovery_image.getvalue())
         browser.close()
     print("PASS: offline PNG/JPEG, EXIF display dimensions, keyboard ordering/focus, duplicate names, "
-          "exact source bytes in ZIP, edit invalidation, atomic rejection, file/byte/pixel bounds, cancellation, safe names, multi-chunk ZIP and mobile layout.")
+          "exact source bytes in ZIP, edit invalidation, atomic rejection, file/byte/pixel bounds, cancellation, safe names, multi-chunk ZIP, visible selection feedback, keyboard retry and mobile layout.")
 
 
 if __name__ == "__main__":
