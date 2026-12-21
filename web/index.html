@@ -92,7 +92,7 @@
 <p class="sub">Download a new sheet with this frame replaced. The source files, clip settings and open comparison stay as they are.</p>
 <p id="frame-status" role="status" class="mini"></p><p id="frame-error" role="alert" class="error"></p>
 <div class="buttons"><button id="frame-close" type="button">Close</button><button id="frame-download" type="button" class="play" disabled>Download edited sheet</button></div></dialog>
-<dialog id="importer" aria-labelledby="dialog-title"><form id="import-form"><p class="eyebrow">Local asset input</p><h2 id="dialog-title">Import sheet</h2><p class="sub">Choose a PNG. Add its sprite-gen JSON for named animations, or slice a regular grid. Files stay in this tab.</p><label for="png">Sprite sheet · PNG</label><input id="png" type="file" accept=".png,image/png"><p class="sub" id="current-png"></p><label for="mode">Layout</label><select id="mode"><option value="grid">Uniform grid</option><option value="manifest">sprite-gen manifest</option></select><div id="manifest-fields"><label for="json">Local manifest · JSON</label><input type="file" id="json" accept=".json,application/json"></div><div class="cols" id="grid-fields"><label>Columns<input id="cols" type="number" value="1" min="1" max="4096" required></label><label>Rows<input id="rows" type="number" value="1" min="1" max="4096" required></label><label>Used cells<input id="used" placeholder="All" type="number" min="1" max="4096"></label></div><label class="warn" id="mismatch-box" hidden><input type="checkbox" id="mismatch"> <span id="mismatch-text"></span></label><p id="import-err" role="alert" class="error"></p><div class="buttons"><button type="button" id="cancel">Cancel</button><button type="submit" class="play" id="apply">Apply layout</button></div></form></dialog>
+<dialog id="importer" aria-labelledby="dialog-title"><form id="import-form"><p class="eyebrow">Local asset input</p><h2 id="dialog-title">Import sheet</h2><p class="sub">Choose a PNG. Add its sprite-gen JSON for named animations, or slice a regular grid. Files stay in this tab.</p><label for="png">Sprite sheet · PNG</label><input id="png" type="file" accept=".png,image/png"><p class="sub" id="current-png"></p><label for="mode">Layout</label><select id="mode"><option value="grid">Uniform grid</option><option value="manifest">sprite-gen manifest</option></select><div id="manifest-fields"><label for="json">Local manifest · JSON</label><input type="file" id="json" accept=".json,application/json"></div><div class="cols" id="grid-fields"><label>Columns<input id="cols" type="number" value="1" min="1" max="4096" required></label><label>Rows<input id="rows" type="number" value="1" min="1" max="4096" required></label><label>Used cells<input id="used" placeholder="All" type="number" min="1" max="4096"></label></div><label class="warn" id="mismatch-box" hidden><input type="checkbox" id="mismatch"> <span id="mismatch-text"></span></label><p id="import-err" role="alert" class="error"></p><p id="import-status" role="status" class="sub"></p><div class="buttons"><button type="button" id="cancel">Cancel</button><button type="submit" class="play" id="apply">Apply layout</button></div></form></dialog>
 <dialog class="gallery-dialog" id="gallery" aria-labelledby="gallery-title"><div class="catalog-head"><div><p class="eyebrow">LOCAL / CATALOG</p><h2 id="gallery-title">sprite-gen asset gallery</h2></div><button type="button" id="gallery-close">Close gallery</button></div><p class="sub">Select a project or output folder. Only files in that selection are scanned, including its subfolders. Unpaired PNGs have unknown provenance; GIF/WebP are listed, not played. Nothing is uploaded or saved here between sessions.</p><label for="gallery-folder">Choose asset folder</label><input id="gallery-folder" type="file" webkitdirectory multiple><div class="catalog-tools"><div><label for="catalog-search">Find paths or animation states</label><input type="search" id="catalog-search" placeholder="e.g. lantern, idle"></div><div><label for="catalog-filter">Status</label><select id="catalog-filter"><option value="all">All results</option><option value="ready">Ready</option><option value="missing">Missing PNG</option><option value="invalid">Invalid files</option><option value="loose">Unpaired PNGs</option><option value="unsupported">GIF / WebP</option></select></div></div><p class="sub" id="catalog-summary" role="status">Choose a folder to begin.</p><div id="catalog-counts" class="catalog-scopes"></div><div class="catalog-workspace"><div class="catalog-browser"><div id="catalog-items" class="catalog-items" aria-label="Discovered sprite-gen entries"></div><div id="catalog-pager" class="catalog-pager" hidden><button id="catalog-prev">Previous page</button><span class="mini" id="catalog-page"></span><button id="catalog-next">Next page</button></div><p class="catalog-browse-tip">Arrow keys move through results. Shift + Enter jumps to assignment.</p></div><aside id="catalog-details" class="catalog-inspector" aria-label="Selected asset"></aside></div><p class="error" id="catalog-action-error" role="alert"></p></dialog>
 <script>
 "use strict";
@@ -308,25 +308,41 @@ function modeChanged(){
   for(const k of ["cols","rows","used"])$(k).disabled=man;$("json").disabled=!man;
   $("mismatch-box").hidden=true;$("mismatch").checked=false;$("import-err").textContent="";
 }
-let importSession=0;
+// Only one decode at a time. A changed or reopened form supersedes its old read.
+let importSession=0,readingSession=null;
+const currentImport=session=>session===importSession&&$("importer").open;
+function supersedeImport(){
+  if(readingSession!==importSession)return;
+  importSession++;
+  $("import-status").textContent="Previous layout won’t be applied. Waiting for its file read to finish.";
+}
+for(const type of ["input","change"])$("import-form").addEventListener(type,supersedeImport);
+// A native file picker can stay open while a pending read finishes. Invalidate
+// at activation (mouse, touch or keyboard click), before its input/change.
+for(const id of ["png","json"])$(id).addEventListener("click",e=>{
+  if(!e.defaultPrevented&&!e.currentTarget.disabled)supersedeImport();
+});
 function openImporter(i){
   importSession++;pause();state.side=i;pendingGalleryFile=null;const a=state.assets[i];$("import-form").reset();$("import-err").textContent="";$("dialog-title").textContent="Import "+roles[i].toLowerCase()+" "+keys[i].toUpperCase();
+  $("import-status").textContent=readingSession===null?"":"Finishing a previous file read. This layout has not been applied.";
   $("current-png").textContent="Current: "+a.name+" · "+a.img.naturalWidth+" × "+a.img.naturalHeight+" px";
   $("mode").value=a.raw?"manifest":"grid";$("cols").value=a.grid?.c??1;$("rows").value=a.grid?.r??1;$("used").value=a.grid?.n??"";modeChanged();$("importer").showModal();
 }
-let importing=false;
 $("importer").addEventListener("close",()=>{if(!$("importer").open)pendingGalleryFile=null;});
 async function applyImport(event){
-  event.preventDefault();if(importing)return;importing=true;$("apply").disabled=true;$("import-err").textContent="";
+  event.preventDefault();if(readingSession!==null)return;
+  readingSession=importSession;$("apply").disabled=true;$("import-err").textContent="";$("import-status").textContent="Reading the selected layout…";
   try{
     const session=importSession,i=state.side,prev=state.assets[i],file=$("png").files[0]??pendingGalleryFile?.png,mf=$("json").files[0];const img=file?await readPng(file):prev.img;
     const paths=pendingGalleryFile&&pendingGalleryFile.png===file?{sheetPath:pendingGalleryFile.path}:!file?{sheetPath:prev.sheetPath}:{};
     const name=file?file.name:prev.name;let clips,raw=null,grid=null;
+    if(!currentImport(session))return;
     if($("mode").value==="manifest"){
       if(mf){if(mf.size>limits.jsonBytes)fail("JSON file exceeds 2 MiB.");try{raw=JSON.parse(await mf.text());}catch{fail("Manifest is not valid JSON.");}}
       // The folder path belongs to the exact manifest, not every layout of this PNG.
       else if(!file&&prev.raw){raw=prev.raw;paths.manifestPath=prev.manifestPath;}
       else fail("Choose a sprite-gen JSON for this PNG, or use Uniform grid.");
+      if(!currentImport(session))return;
       clips=manifestClips(raw,img.naturalWidth,img.naturalHeight);
       if(raw.game_input!==undefined){
         if(typeof raw.game_input!=="string"||!raw.game_input.trim())fail("game_input must be a PNG filename.");
@@ -337,12 +353,14 @@ async function applyImport(event){
       grid={c:Number($("cols").value),r:Number($("rows").value),n:$("used").value===""?null:Number($("used").value)};
       clips=gridClips(img.naturalWidth,img.naturalHeight,grid.c,grid.r,grid.n);
     }
-    if(!$("importer").open||session!==importSession)return;
     const next={img,name,clips,raw,grid,source:file??prev.source,...paths,key:clips.has(prev.key)?prev.key:clips.keys().next().value};remember(next);
     state.assets[i]=next;renderShelf(next.id);state.isDemo=false;
     state.frame=0;adoptFps(i);buildCards();renderAll();$("importer").close();announce(roles[i]+" sheet ready.");
-  }catch(e){$("import-err").textContent=e.message;}
-  finally{importing=false;$("apply").disabled=false;}
+  }catch(e){if(currentImport(readingSession))$("import-err").textContent=e.message;}
+  finally{
+    const changed=readingSession!==importSession;readingSession=null;$("apply").disabled=false;
+    $("import-status").textContent=$("importer").open&&changed?"Ready. Choose Apply layout to use your current selection.":"";
+  }
 }
 // Use raw RGBA bytes rather than Canvas for export: Canvas can round low alpha or erase hidden RGB.
 // Only run the codec in a disposable worker on a user-initiated extract or replacement.
