@@ -11,6 +11,11 @@
 @media(max-width:440px){.intro{display:block}.intro .tools{margin-top:9px}.stage-grid{gap:5px}.compare,.timeline,.plan{padding:10px}.sheet-head{padding:6px 4px;gap:2px}.sheet-head .role{font-size:10px}.sheet-tag{gap:3px}.small-btn{font-size:10px}.mark{width:17px;height:18px}.file-name{font-size:10px}.sheet-foot{padding:7px}.stage canvas{width:92%;height:77%}.stage-note{font-size:8px;bottom:6px;left:8px}.stage{height:139px}.section-title{gap:6px}.transport{gap:2px}.step,.play{padding:7px 8px}.stage-bar .mini{font-size:10px}}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 .grid>div,.plan-ctrl{min-width:0}@media(max-width:745px){.grid{grid-template-columns:minmax(0,1fr)}.plan-form{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .stage{grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr)}.stage canvas{min-width:0;min-height:0}
+.stage-scale{display:flex;flex-wrap:wrap;align-items:center;gap:5px 9px;margin-top:9px}
+.stage-scale label{font-size:12px;font-weight:620}.stage-scale select{font-size:13px;border:1px solid var(--line);border-radius:5px;background:var(--surface);max-width:100%;min-height:44px;padding:4px 7px}
+#stage-scale-note{flex:1 1 180px;overflow-wrap:anywhere}
+/* The bounded bitmap can round away the source aspect; use the source-ratio box in shared mode. */
+.compare[data-stage-scale="shared"] .stage canvas{object-fit:fill;width:calc(var(--source-w) * var(--shared-stage-scale) * 1px);height:calc(var(--source-h) * var(--shared-stage-scale) * 1px)}
 .shelf{margin-top:14px;padding-top:13px;border-top:1px solid var(--line)}.shelf h3{margin:2px 0;font-size:16px;letter-spacing:-.03em}.shelf-row{display:flex;gap:4px;margin-top:7px;align-items:center}.shelf select{display:block;width:100%;margin-top:7px;background:var(--surface);font:12px var(--mono);border:1px solid var(--line);border-radius:4px;padding:6px 4px}.shelf-row button{font-size:11px;padding:6px 8px}.shelf .mini{display:block;margin-top:6px;line-height:1.5}
 .gallery-dialog{width:min(1050px,96vw)}.gallery-dialog .catalog-tools{display:flex;gap:12px;align-items:flex-end;margin:7px 0}.catalog-tools>div{flex:1;min-width:0}.catalog-tools>div:last-child{flex:0 0 150px}.catalog-head,.catalog-pager,.catalog-actions{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px}.catalog-pager{margin:10px 0}.catalog-card{min-width:0;border:1px solid var(--line);border-radius:5px;padding:9px;background:#f4f3ed}.catalog-items{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(205px,100%),1fr));gap:7px;margin-top:7px}.catalog-card h3{font-size:14px;overflow-wrap:anywhere}.catalog-path{overflow-wrap:anywhere;margin:3px 0;min-height:1.5em}.catalog-preview{height:64px;border-radius:3px;display:grid;place-items:center;background:#293c37;color:#e0e4dc;margin:6px 0;grid-template-rows:minmax(0,1fr)}.catalog-preview canvas{width:60px;height:58px;object-fit:contain;image-rendering:pixelated}.catalog-error{white-space:normal;overflow-wrap:anywhere}.tools,.shelf-row{flex-wrap:wrap}@media(max-width:440px){.gallery-dialog .catalog-tools{flex-wrap:wrap}.catalog-tools>div,.catalog-tools>div:last-child{flex:1 1 145px}.gallery-dialog{padding:12px}}
 .gallery-dialog{width:min(1160px,96vw);padding:20px;background:#fbfaf6}
@@ -222,6 +227,40 @@ function buildCards(){
     group.append(head,stage,foot);$("stages").append(group);
   });
 }
+// Fit all frames in both clips to one scale, not a new scale for each pose.
+// Large frames remain bounded by the existing bitmap renderer; this changes only CSS size.
+const stageScalePanel=element("div",{class:"stage-scale"});
+const stageScaleLabel=element("label",{for:"stage-scale"},"Preview scale");
+const stageScaleSelect=element("select",{id:"stage-scale","aria-describedby":"stage-scale-note"});
+stageScaleSelect.add(new Option("Fit each frame","fit"));stageScaleSelect.add(new Option("Same pixel scale","shared"));
+const stageScaleNote=element("span",{id:"stage-scale-note",class:"mini"});
+stageScalePanel.append(stageScaleLabel,stageScaleSelect,stageScaleNote);
+$("stages").after(stageScalePanel);
+let stageScaleBounds=null;
+function fitStageScale(){
+  const shared=stageScaleBounds!==null;
+  $("compare").dataset.stageScale=shared?"shared":"fit";
+  if(!shared){stageScaleNote.textContent="Each frame is fitted separately.";return;}
+  const stages=[...$("stages").querySelectorAll(".stage")];
+  const [w,h]=stageScaleBounds;
+  // Leave space around the preview and its frame-number badge, even at phone widths.
+  const fit=Math.min(...stages.flatMap(stage=>[stage.clientWidth*.82/w,stage.clientHeight*.72/h]));
+  if(!Number.isFinite(fit)||fit<=0)return;
+  const scale=fit>=1?Math.floor(fit):fit;
+  $("compare").style.setProperty("--shared-stage-scale",String(scale));
+  const pct=Number((scale*100).toPrecision(3));
+  stageScaleNote.textContent=(pct!==scale*100?"≈":"")+pct+"% · fixed across both clips. Frames are centered.";
+}
+function refreshStageScale(){
+  if(stageScaleSelect.value==="shared"&&state.assets.every(Boolean)){
+    let w=1,h=1;for(const i of [0,1])for(const r of clip(i).rects){w=Math.max(w,r.w);h=Math.max(h,r.h);}
+    stageScaleBounds=[w,h];
+  }else{stageScaleBounds=null;}
+  fitStageScale();
+}
+stageScaleSelect.onchange=refreshStageScale;
+if(typeof ResizeObserver==="function")new ResizeObserver(fitStageScale).observe($("stages"));
+else window.addEventListener("resize",fitStageScale);
 function adoptFps(i){if(i===1&&clip(1).fps){state.fps=clip(1).fps;$("fps").value=state.fps;$("fps").setAttribute("aria-invalid","false");$("budget-error").textContent=$("target").getAttribute("aria-invalid")==="true"?"Target length must be a whole number from 1 to 4096. Last valid settings are active.":"";}}
 let trackButtons=new Map(),markedFrame=-1;
 const lastStageFrame=new WeakMap();
@@ -241,6 +280,7 @@ function renderFrame(){
     const edit=$("edit-"+k);if(edit.disabled===!!r)edit.disabled=!r;
     const asset=state.assets[i],previous=lastStageFrame.get(cv);
     if(r&&(!previous||previous.rect!==r||previous.asset!==asset)){
+      cv.style.setProperty("--source-w",String(r.w));cv.style.setProperty("--source-h",String(r.h));
       draw(cv,asset.img,r,256);cv.setAttribute("aria-label",roles[i]+": "+asset.key+" frame "+(state.frame+1));
       lastStageFrame.set(cv,{rect:r,asset});
     }
@@ -257,6 +297,7 @@ function renderAll(){
   const a=clip(0).rects.length,b=clip(1).rects.length,t=state.target;
   state.frame=Math.min(state.frame,end()-1);$("scrub").max=end();$("study").textContent=state.isDemo?"DEMO  /  LANTERN FOX":"LOCAL  /  IMPORTED STUDY";
   keys.forEach((k,i)=>{const c=clip(i);$("meta-"+k).textContent=c.rects.length+" frames"+(c.fps?" · "+c.fps+" fps":"");});
+  refreshStageScale();
   $("coverage").textContent=(b>=t?100:Math.min(99,Math.round(b/t*100)))+"%";$("meter").style.width=(Math.min(b,t)/t*100)+"%";
   $("balance").textContent=b<t?(t-b)+" more "+(t-b===1?"frame":"frames")+" to reach the target.":b===t?"All target frames are covered.":(b-t)+" source "+(b-t===1?"frame extends":"frames extend")+" beyond target.";
   $("loop-sec").textContent=seconds(t);$("a-sec").textContent=seconds(a);$("b-sec").textContent=seconds(b);
