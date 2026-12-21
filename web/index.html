@@ -853,9 +853,11 @@ function renderCatalogSummary(rows){
 function entryLabel(e){return e.name??e.label??(e.status==="missing"?"Missing PNG":"Invalid manifest / PNG");}
 function manifestLabel(e){return e.needsManifestLabel?"Manifest: "+e.path:"";}
 function entryBadges(e){
+  if(!e.png)return "";
+  // Different folder selections can have identical paths. Only badge the File actually loaded.
   return keys.filter((k,i)=>{
     const a=state.assets[i];
-    return a?.sheetPath===(e.sheetPath??e.path)&&(a.manifestPath??null)===(e.manifest?e.path:null)&&(!e.name||a.key===e.name);
+    return a?.source===e.png&&a.sheetPath===(e.sheetPath??e.path)&&(a.manifestPath??null)===(e.manifest?e.path:null)&&(!e.name||a.key===e.name);
   }).map(k=>k.toUpperCase()).join(" / ");
 }
 function renderInspector(entry){
