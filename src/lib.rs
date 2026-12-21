@@ -270,6 +270,16 @@ fn image_size(p: &Path) -> Result<(u32, u32)> {
     png_size(io::BufReader::new(f))
 }
 pub fn inspect(path: &Path, options: Options) -> Result<Report> {
+    inspect_with_used_option(path, options, "--used")
+}
+
+/// Inspect the same data, naming the caller's used-frame option in padding advice.
+/// The label affects warnings only, not geometry, counting, or input validation.
+pub fn inspect_with_used_option(
+    path: &Path,
+    options: Options,
+    used_option: &str,
+) -> Result<Report> {
     let meta = fs::symlink_metadata(path).map_err(ioerr)?;
     let fps = options.fps.unwrap_or(12);
     let mut warnings = Vec::new();
@@ -349,7 +359,7 @@ pub fn inspect(path: &Path, options: Options) -> Result<Report> {
         }
         let cell = grid.cell(w, h)?;
         if options.used.is_none() && capacity > 1 {
-            warnings.push("All selected slots counted; set --used if trailing cells are padding. Blankness is not inferred.".to_owned());
+            warnings.push(format!("All selected slots counted; set {used_option} if trailing cells are padding. Blankness is not inferred."));
         }
         ("sheet", Some(grid), cell, capacity, Vec::new())
     } else {
