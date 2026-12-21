@@ -26,6 +26,10 @@ Optionally pick **Compare with a store screenshot size**. The advisory compares 
 
 Checks cover dimensions and count only, not store acceptance, file size for that store, alpha/color, content, or promotional eligibility. This is not a screenshot generator. Limits: 20 static images, 16 MiB per file, 64 MiB combined, 16 megapixels per image. Gallery assets and source files are not modified.
 
+## Inspect a pose in place
+
+Select a frame and open **Frame wipe…**. Drag across the artwork to uncover the reference (A, left) and revision (B, right), or use the divider slider and its arrow keys. Home shows only B; End shows only A. Both crops use the same top-left origin. Transparent areas reveal a checkerboard, not the other sprite. Mismatched sizes or missing source frames are explained instead of stretching or repeating art. Crops over 512 pixels on either edge use a reduced visual preview. Closing returns to the paused timeline; nothing is written or exported.
+
 ## Try one replacement frame
 
 Select an existing pose in the timeline, then choose **Try replacement…** on A or B. If you need a starting image, choose **Prepare original PNG → Download original PNG**. Edit that native-size frame in your own pixel editor. The extracted PNG retains exact RGBA, supported color information and pixel density, but not sheet-wide text annotations. Extracting a shared frame is safe because it only reads the sheet. To try an edit, pick a local PNG exactly the size shown; the dialog compares the original and candidate. **Download edited sheet** saves a separate PNG containing the replacement. Close without downloading to discard it. Neither the currently loaded sheet nor the manifest changes. Dashed cells are not editable. If another frame in the active layout overlaps this one, the editor declines rather than changing both.

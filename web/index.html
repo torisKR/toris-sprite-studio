@@ -46,6 +46,16 @@
 .shot-check{border-left:3px solid var(--teal);background:#eef2eb;padding:9px 12px;margin:10px 0;font-size:13px}.shot-check p+p,.shot-check details{margin-top:5px}.shot-check a{color:var(--teal)}.shot-check summary{cursor:pointer}.shot-label .check-result{font:600 12px/1.4 var(--sans);margin-top:3px}.check-result[data-level=match]{color:var(--teal)}.check-result[data-level=review],.check-result[data-level=outside]{color:#81400e}
 #shot-files{max-width:100%}#shot-download:not([hidden]){display:inline-block;color:var(--teal);font-weight:700;padding:8px}.shot-foot{display:flex;gap:8px;align-items:center;flex-wrap:wrap}#shot-status{overflow-wrap:anywhere;min-height:1.45em;margin:8px 0}
 @media(max-width:500px){.shot-line{grid-template-columns:48px minmax(0,1fr)}.shot-actions{grid-column:2}.shot-actions button{min-width:44px;min-height:44px}}
+.wipe-stage{display:grid;place-items:center;border:1px solid var(--line);border-radius:6px;background:#dee2da;min-height:100px;padding:8px;margin:10px 0}
+.wipe-image{position:relative;width:min(100%,calc(44dvh * var(--aspect)));background:repeating-conic-gradient(#c0c9c2 0 25%,#eff2e9 0 50%) 0 0 / 16px 16px;cursor:ew-resize;touch-action:pan-y}
+.wipe-image canvas{width:100%;height:auto;display:block;image-rendering:pixelated}
+.wipe-image::after{content:"";position:absolute;inset:0 auto 0 var(--cut);width:1px;background:#fff;box-shadow:0 0 0 1px #242b2c;pointer-events:none}
+.wipe-image[data-edge=true]::after{display:none}
+#wipe input[type=range]{padding:0;min-height:44px;margin:0;accent-color:var(--teal)}
+.wipe-legend{display:flex;justify-content:space-between;gap:6px}.wipe-legend span{overflow-wrap:anywhere;min-width:0}
+.wipe-heading{display:flex;justify-content:space-between;align-items:center;gap:5px}#wipe-close{min-height:44px}#wipe-readout{font-variant-numeric:tabular-nums}
+@media(max-width:440px),(max-height:650px){#wipe{padding:12px}.wipe-image{width:min(100%,calc(35dvh * var(--aspect)))}}
+#wipe-context,#wipe-reason{overflow-wrap:anywhere}.wipe-actions{display:flex;flex-wrap:wrap;gap:5px}
 </style></head><body>
 <header><div class="shell top"><div class="brand"><span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" width="23" height="23" fill="currentColor"><path d="M2 8h5V4h11v4h4v9h-5v4H6v-4H2zm5 1v7h10V9zm2 1h3v3H9z"/></svg></span>Sprite Studio <span class="namebar tag">Workbench</span></div><div class="tag live"><span class="led"></span>Offline workspace</div></div></header>
 <main class="shell"><div class="intro"><div><p class="eyebrow"><span class="section-no">LAB / 01</span> MOTION STUDIES</p><h1>Sprite comparison</h1><p>Compare two revisions on one clock. Plan the frames still to draw.</p></div><div class="tools"><button id="gallery-open">Browse folder</button><button id="shot-open" type="button">Screenshot pack</button><button id="reset">Load demo</button><button id="export">Export plan ↓</button></div></div>
@@ -82,6 +92,15 @@
   <p id="shot-status" role="status"></p>
   <div class="shot-foot"><button id="shot-prepare" type="button" disabled>Prepare ZIP</button><a id="shot-download" download="screenshot-pack.zip" hidden>Download ZIP</a></div>
 </dialog>
+<dialog id="wipe" aria-labelledby="wipe-title" aria-describedby="wipe-context wipe-reason">
+<div class="wipe-heading"><div><p class="eyebrow">LOCAL / A–B INSPECTION</p><h2 id="wipe-title">Frame wipe</h2></div><button id="wipe-close" type="button">Close wipe</button></div>
+<p class="sub" id="wipe-context"></p><p class="sub" id="wipe-reason"></p>
+<div id="wipe-controls" hidden>
+<div class="wipe-stage"><div class="wipe-image" id="wipe-image"><canvas id="wipe-canvas" role="img" aria-label="Left: reference A. Right: revision B."></canvas></div></div>
+<div class="wipe-legend mini" aria-hidden="true"><span>A · Reference</span><span>B · Revision</span></div>
+<div class="wipe-heading"><label for="wipe-position">Divider position</label><span class="mini" id="wipe-readout" aria-hidden="true"></span></div><input type="range" id="wipe-position" min="0" step="1" value="0" aria-describedby="wipe-help">
+<p id="wipe-help" class="sub">Drag across the frame or use the slider. Home shows only B; End shows only A.</p>
+</div></dialog>
 <dialog id="frame-editor" aria-labelledby="frame-title">
 <p class="eyebrow">LOCAL / FRAME EDIT</p><h2 id="frame-title">Try a replacement frame</h2>
 <p class="sub frame-edit-detail" id="frame-context"></p>
@@ -206,6 +225,61 @@ function draw(canvas,img,r,size){
   if(canvas.height!==h)canvas.height=h;
   const ctx=canvas.getContext("2d");ctx.clearRect(0,0,w,h);ctx.imageSmoothingEnabled=false;ctx.drawImage(img,r.x,r.y,r.w,r.h,0,0,canvas.width,canvas.height);
 }
+// Freeze two same-sized, top-left-aligned frame crops when inspection opens.
+// Cache bounded previews. The slider never rereads the atlas or blends A under B.
+(function setupFrameWipe(){
+  const launch=element("button",{type:"button",id:"wipe-open"},"Frame wipe…"),group=element("div",{class:"wipe-actions"}),grid=$("grid-toggle");
+  launch.disabled=true;grid.before(group);group.append(launch,grid);
+  const modal=$("wipe"), view=$("wipe-canvas"), image=$("wipe-image"), slider=$("wipe-position");
+  let layers=null, activePointer=null;
+  function paint(){
+    if(!layers)return;
+    const cut=Number(slider.value),w=view.width,h=view.height,ctx=view.getContext("2d");
+    ctx.clearRect(0,0,w,h);
+    if(cut)ctx.drawImage(layers[0],0,0,cut,h,0,0,cut,h);
+    if(cut<w)ctx.drawImage(layers[1],cut,0,w-cut,h,cut,0,w-cut,h);
+    const ratio=cut/w;
+    image.style.setProperty("--cut",ratio*100+"%");
+    image.dataset.edge=String(cut===0||cut===w);
+    const pct=Number((ratio*100).toFixed(1)),rest=Number(((1-ratio)*100).toFixed(1));
+    $("wipe-readout").textContent="A "+pct+"% · B "+rest+"%";
+    slider.setAttribute("aria-valuetext",cut===0?"Only revision B":cut===w?"Only reference A":pct+"% reference A, "+rest+"% revision B");
+  }
+  launch.onclick=()=>{
+    if(!state.assets.every(Boolean))return;
+    pause();
+    const frame=state.frame+1,rects=keys.map((_,i)=>clip(i).rects[state.frame]);
+    const [a,b]=rects,missing=keys.filter((_,i)=>!rects[i]).map(k=>k.toUpperCase()).join(" and ");
+    const ready=!!(a&&b&&a.w===b.w&&a.h===b.h);
+    $("wipe-context").textContent="Frame "+frame+" · "+state.assets.map((asset,i)=>keys[i].toUpperCase()+": "+asset.name+" / "+asset.key).join(" · ");
+    $("wipe-controls").hidden=!ready;layers=null;activePointer=null;
+    if(!ready){
+      $("wipe-reason").textContent=missing?"No source frame in "+missing+". Select a frame that exists in both tracks.":"Frame sizes differ: A "+a.w+"×"+a.h+" px; B "+b.w+"×"+b.h+" px. Use the side-by-side stage instead.";
+    }else{
+      const scale=Math.min(1,512/Math.max(a.w,a.h)),w=Math.max(1,Math.round(a.w*scale)),h=Math.max(1,Math.round(a.h*scale));
+      $("wipe-reason").textContent=a.w+"×"+a.h+" px · aligned by top-left corner"+(scale<1?" · preview reduced to "+w+"×"+h:"")+".";
+      view.width=w;view.height=h;image.style.setProperty("--aspect",w/h);
+      layers=rects.map((r,i)=>{const layer=document.createElement("canvas");layer.width=w;layer.height=h;
+        const ctx=layer.getContext("2d");ctx.imageSmoothingEnabled=false;ctx.drawImage(state.assets[i].img,r.x,r.y,r.w,r.h,0,0,w,h);return layer;});
+      slider.max=w;slider.value=Math.round(w/2);paint();
+    }
+    modal.showModal();(ready?slider:$("wipe-close")).focus();
+  };
+  function point(e){
+    const box=image.getBoundingClientRect();if(!box.width)return;
+    slider.value=Math.round(Math.max(0,Math.min(1,(e.clientX-box.left)/box.width))*view.width);paint();
+  }
+  image.onpointerdown=e=>{
+    if(!layers||!e.isPrimary||e.button!==0)return;
+    activePointer=e.pointerId;image.setPointerCapture(activePointer);slider.focus({preventScroll:true});point(e);
+  };
+  image.onpointermove=e=>{if(e.pointerId===activePointer)point(e);};
+  image.onpointerup=e=>{if(e.pointerId===activePointer){point(e);activePointer=null;}};
+  image.onlostpointercapture=image.onpointercancel=()=>{activePointer=null;};
+  slider.oninput=paint;
+  $("wipe-close").onclick=()=>modal.close();
+  modal.addEventListener("close",()=>{if(!modal.open){layers=null;activePointer=null;}});
+})();
 function buildCards(){
   $("stages").replaceChildren();
   keys.forEach((k,i)=>{
@@ -254,6 +328,7 @@ function renderFrame(){
   $("scrub").value=state.frame+1;$("counter").textContent=(state.frame+1)+" / "+end();
 }
 function renderAll(){
+  $("wipe-open").disabled=false;
   const a=clip(0).rects.length,b=clip(1).rects.length,t=state.target;
   state.frame=Math.min(state.frame,end()-1);$("scrub").max=end();$("study").textContent=state.isDemo?"DEMO  /  LANTERN FOX":"LOCAL  /  IMPORTED STUDY";
   keys.forEach((k,i)=>{const c=clip(i);$("meta-"+k).textContent=c.rects.length+" frames"+(c.fps?" · "+c.fps+" fps":"");});
@@ -517,7 +592,7 @@ for(const k of ["fps","target"])$(k).oninput=()=>{
   if(!integer(n,1,max)){$("budget-error").textContent=(k==="fps"?"Playback rate":"Target length")+" must be a whole number from 1 to "+max+". Last valid settings are active.";return;}
   state[k]=n;pause();$("budget-error").textContent=["fps","target"].some(id=>$(id).getAttribute("aria-invalid")==="true")?"Last valid settings are active.":"";renderAll();
 };
-document.addEventListener("keydown",e=>{if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||$("importer").open||$("gallery").open||$("frame-editor").open||$("shot-pack").open||!state.assets[0]||e.target.closest("input,select,textarea,button,a,dialog,[contenteditable=true]"))return;
+document.addEventListener("keydown",e=>{if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||$("importer").open||$("gallery").open||$("frame-editor").open||$("shot-pack").open||$("wipe").open||!state.assets[0]||e.target.closest("input,select,textarea,button,a,dialog,[contenteditable=true]"))return;
   if(["ArrowLeft","ArrowRight"," "].includes(e.key)){e.preventDefault();if(e.key===" ")togglePlay();else move(state.frame+(e.key==="ArrowLeft"?-1:1));}
 });
 document.addEventListener("visibilitychange",()=>{if(document.hidden)pause();});
