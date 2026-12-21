@@ -14,6 +14,8 @@
 .stage-scale{display:flex;flex-wrap:wrap;align-items:center;gap:5px 9px;margin-top:9px}
 .stage-scale label{font-size:12px;font-weight:620}.stage-scale select{font-size:13px;border:1px solid var(--line);border-radius:5px;background:var(--surface);max-width:100%;min-height:44px;padding:4px 7px}
 #stage-scale-note{flex:1 1 180px;overflow-wrap:anywhere}
+#clip-pair select{min-width:0;max-width:min(100%,18rem)}
+#clip-pair-note{flex:1 1 230px;min-width:0;overflow-wrap:anywhere}
 /* The bounded bitmap can round away the source aspect; use the source-ratio box in shared mode. */
 .compare[data-stage-scale="shared"] .stage canvas{object-fit:fill;width:calc(var(--source-w) * var(--shared-stage-scale) * 1px);height:calc(var(--source-h) * var(--shared-stage-scale) * 1px)}
 .shelf{margin-top:14px;padding-top:13px;border-top:1px solid var(--line)}.shelf h3{margin:2px 0;font-size:16px;letter-spacing:-.03em}.shelf-row{display:flex;gap:4px;margin-top:7px;align-items:center}.shelf select{display:block;width:100%;margin-top:7px;background:var(--surface);font:12px var(--mono);border:1px solid var(--line);border-radius:4px;padding:6px 4px}.shelf-row button{font-size:11px;padding:6px 8px}.shelf .mini{display:block;margin-top:6px;line-height:1.5}
@@ -335,6 +337,40 @@ function refreshStageScale(){
   fitStageScale();
 }
 stageScaleSelect.onchange=refreshStageScale;
+
+// A one-time, exact-name selection; different clips remain valid comparisons.
+const pairPanel=element("div",{id:"clip-pair",class:"stage-scale",hidden:""});
+const pairSelect=element("select",{id:"shared-clip","aria-describedby":"clip-pair-note"});
+const pairNote=element("span",{id:"clip-pair-note",class:"mini","aria-live":"polite"});
+pairPanel.append(element("label",{for:"shared-clip"},"Compare same clip"),pairSelect,pairNote);
+stageScalePanel.after(pairPanel);
+let pairSources=null;
+function refreshClipPair(){
+  const [a,b]=state.assets;
+  if(!a?.raw||!b?.raw){pairPanel.hidden=true;pairSources=null;pairNote.textContent="";return;}
+  pairPanel.hidden=false;
+  if(!pairSources||pairSources[0]!==a.clips||pairSources[1]!==b.clips){
+    pairSources=[a.clips,b.clips];
+    const names=[...a.clips.keys()].filter(key=>b.clips.has(key));
+    const prompt=new Option(names.length?"Choose a shared name…":"No shared name","");
+    prompt.disabled=true;
+    pairSelect.replaceChildren(prompt,...names.map(key=>new Option(key,key)));
+    pairSelect.disabled=!names.length;
+  }
+  const same=a.key===b.key;
+  pairSelect.value=same?a.key:"";
+  const help=pairSelect.disabled?"No exact names are shared. You can still compare these clips.":
+    "Choose a shared name to start both at frame 1. Review FPS and target stay unchanged.";
+  const note=(same?"":"Different clips: A “"+a.key+"”, B “"+b.key+"”. ")+help;
+  if(pairNote.textContent!==note)pairNote.textContent=note;
+}
+pairSelect.onchange=()=>{
+  const key=pairSelect.value;
+  if(!state.assets.every(a=>a?.raw&&a.clips.has(key)))return;
+  pause();state.frame=0;
+  state.assets.forEach((a,i)=>{a.key=key;$("clip-"+keys[i]).value=key;});
+  renderAll();
+};
 if(typeof ResizeObserver==="function")new ResizeObserver(fitStageScale).observe($("stages"));
 else window.addEventListener("resize",fitStageScale);
 function adoptFps(i){if(i===1&&clip(1).fps){state.fps=clip(1).fps;$("fps").value=state.fps;$("fps").setAttribute("aria-invalid","false");$("budget-error").textContent=$("target").getAttribute("aria-invalid")==="true"?"Target length must be a whole number from 1 to 4096. Last valid settings are active.":"";}}
@@ -392,7 +428,7 @@ function renderAll(){
   const a=clip(0).rects.length,b=clip(1).rects.length,t=state.target;
   state.frame=Math.min(state.frame,end()-1);$("scrub").max=end();$("study").textContent=state.isDemo?"DEMO  /  LANTERN FOX":"LOCAL  /  IMPORTED STUDY";
   keys.forEach((k,i)=>{const c=clip(i);$("meta-"+k).textContent=c.rects.length+" frames"+(c.fps?" · "+c.fps+" fps":"");});
-  refreshStageScale();
+  refreshStageScale();refreshClipPair();
   $("coverage").textContent=(b>=t?100:Math.min(99,Math.round(b/t*100)))+"%";$("meter").style.width=(Math.min(b,t)/t*100)+"%";
   $("balance").textContent=b<t?(t-b)+" more "+(t-b===1?"frame":"frames")+" to reach the target.":b===t?"All target frames are covered.":(b-t)+" source "+(b-t===1?"frame extends":"frames extend")+" beyond target.";
   $("loop-sec").textContent=seconds(t);$("a-sec").textContent=seconds(a);$("b-sec").textContent=seconds(b);
