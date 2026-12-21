@@ -296,11 +296,12 @@ async function applyImport(event){
   event.preventDefault();if(importing)return;importing=true;$("apply").disabled=true;$("import-err").textContent="";
   try{
     const session=importSession,i=state.side,prev=state.assets[i],file=$("png").files[0]??pendingGalleryFile?.png,mf=$("json").files[0];const img=file?await readPng(file):prev.img;
-    const paths=pendingGalleryFile&&pendingGalleryFile.png===file?{sheetPath:pendingGalleryFile.path}:!file?{sheetPath:prev.sheetPath,manifestPath:prev.manifestPath}:{};
+    const paths=pendingGalleryFile&&pendingGalleryFile.png===file?{sheetPath:pendingGalleryFile.path}:!file?{sheetPath:prev.sheetPath}:{};
     const name=file?file.name:prev.name;let clips,raw=null,grid=null;
     if($("mode").value==="manifest"){
       if(mf){if(mf.size>limits.jsonBytes)fail("JSON file exceeds 2 MiB.");try{raw=JSON.parse(await mf.text());}catch{fail("Manifest is not valid JSON.");}}
-      else if(!file&&prev.raw)raw=prev.raw;
+      // The folder path belongs to the exact manifest, not every layout of this PNG.
+      else if(!file&&prev.raw){raw=prev.raw;paths.manifestPath=prev.manifestPath;}
       else fail("Choose a sprite-gen JSON for this PNG, or use Uniform grid.");
       clips=manifestClips(raw,img.naturalWidth,img.naturalHeight);
       if(raw.game_input!==undefined){
