@@ -106,7 +106,7 @@
 <div class="wipe-stage"><div class="wipe-image" id="wipe-image"><canvas id="wipe-canvas" role="img" aria-label="Left: reference A. Right: revision B."></canvas></div></div>
 <div class="wipe-legend mini" aria-hidden="true"><span>A · Reference</span><span>B · Revision</span></div>
 <div class="wipe-heading"><label for="wipe-position">Divider position</label><span class="mini" id="wipe-readout" aria-hidden="true"></span></div><input type="range" id="wipe-position" min="0" step="1" value="0" aria-describedby="wipe-help">
-<p id="wipe-help" class="sub">Drag across the frame or use the slider. Home shows only B; End shows only A.</p>
+<p id="wipe-help" class="sub">Drag or use the slider. Home: B only. End: A only. Split stays with these clips.</p>
 </div></dialog>
 <dialog id="frame-editor" aria-labelledby="frame-title">
 <p class="eyebrow">LOCAL / FRAME EDIT</p><h2 id="frame-title">Try a replacement frame</h2>
@@ -238,7 +238,8 @@ function draw(canvas,img,r,size){
   const launch=element("button",{type:"button",id:"wipe-open"},"Frame wipe…"),group=element("div",{class:"wipe-actions"}),grid=$("grid-toggle");
   launch.disabled=true;grid.before(group);group.append(launch,grid);
   const modal=$("wipe"), view=$("wipe-canvas"), image=$("wipe-image"), slider=$("wipe-position");
-  let layers=null, activePointer=null;
+  let layers=null, activePointer=null, dividerFraction=.5, inspected=[];
+  function rememberCut(){dividerFraction=Number(slider.value)/view.width;paint();}
   function paint(){
     if(!layers)return;
     const cut=Number(slider.value),w=view.width,h=view.height,ctx=view.getContext("2d");
@@ -255,7 +256,11 @@ function draw(canvas,img,r,size){
   launch.onclick=()=>{
     if(!state.assets.every(Boolean))return;
     pause();
-    const frame=state.frame+1,rects=keys.map((_,i)=>clip(i).rects[state.frame]);
+    const clips=keys.map((_,i)=>clip(i));
+    // Remember the unrounded fraction across poses, not across different ordered clips.
+    // Weak keys keep the last comparison from retaining discarded source layouts.
+    if(clips.some((c,i)=>!inspected[i]?.has(c))){inspected=clips.map(c=>new WeakSet([c]));dividerFraction=.5;}
+    const frame=state.frame+1,rects=clips.map(c=>c.rects[state.frame]);
     const [a,b]=rects,missing=keys.filter((_,i)=>!rects[i]).map(k=>k.toUpperCase()).join(" and ");
     const ready=!!(a&&b&&a.w===b.w&&a.h===b.h);
     $("wipe-context").textContent="Frame "+frame+" · "+state.assets.map((asset,i)=>keys[i].toUpperCase()+": "+asset.name+" / "+asset.key).join(" · ");
@@ -268,13 +273,13 @@ function draw(canvas,img,r,size){
       view.width=w;view.height=h;image.style.setProperty("--aspect",w/h);
       layers=rects.map((r,i)=>{const layer=document.createElement("canvas");layer.width=w;layer.height=h;
         const ctx=layer.getContext("2d");ctx.imageSmoothingEnabled=false;ctx.drawImage(state.assets[i].img,r.x,r.y,r.w,r.h,0,0,w,h);return layer;});
-      slider.max=w;slider.value=Math.round(w/2);paint();
+      slider.max=w;slider.value=Math.round(w*dividerFraction);paint();
     }
     modal.showModal();(ready?slider:$("wipe-close")).focus();
   };
   function point(e){
     const box=image.getBoundingClientRect();if(!box.width)return;
-    slider.value=Math.round(Math.max(0,Math.min(1,(e.clientX-box.left)/box.width))*view.width);paint();
+    slider.value=Math.round(Math.max(0,Math.min(1,(e.clientX-box.left)/box.width))*view.width);rememberCut();
   }
   image.onpointerdown=e=>{
     if(!layers||!e.isPrimary||e.button!==0)return;
@@ -283,7 +288,7 @@ function draw(canvas,img,r,size){
   image.onpointermove=e=>{if(e.pointerId===activePointer)point(e);};
   image.onpointerup=e=>{if(e.pointerId===activePointer){point(e);activePointer=null;}};
   image.onlostpointercapture=image.onpointercancel=()=>{activePointer=null;};
-  slider.oninput=paint;
+  slider.oninput=rememberCut;
   $("wipe-close").onclick=()=>modal.close();
   modal.addEventListener("close",()=>{if(!modal.open){layers=null;activePointer=null;}});
 })();
