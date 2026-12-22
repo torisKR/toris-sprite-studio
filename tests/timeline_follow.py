@@ -77,7 +77,32 @@ def run(args):
             check(page, 11, "scrub")
 
             if width == 320:
-                # Orientation changes must not strand a previously visible frame.
+                # Exercise a wide/narrow layout round trip in one task, before a
+                # ResizeObserver can report the intermediate width. The wide
+                # layout fits every frame and clamps scrollLeft to zero.
+                page.evaluate("""() => new Promise(done => requestAnimationFrame(
+                    () => requestAnimationFrame(done)))""")
+                narrow_width = page.locator("#tracks").evaluate("r => r.clientWidth")
+                widths = page.evaluate("""() => {
+                    const rail = document.querySelector('#tracks');
+                    const scrub = document.querySelector('#scrub');
+                    const prior = rail.style.width;
+                    rail.style.width = '1000px';
+                    const wide = rail.clientWidth;
+                    scrub.value = '12';
+                    scrub.dispatchEvent(new Event('input', {bubbles: true}));
+                    const widenedScroll = rail.scrollLeft;
+                    rail.style.width = prior;
+                    return [wide, widenedScroll, rail.clientWidth];
+                }""")
+                assert widths == [1000, 0, narrow_width], widths
+                page.wait_for_function("() => {const s=(" + MEASURE + ")();"
+                                       "return s.cols.length===2 && s.cols.every(c=>c.shown)}")
+                check(page, 12, "scrub")
+                scrub.fill("11")
+                check(page, 11, "scrub")
+
+                # Real orientation changes must not strand a visible frame either.
                 page.set_viewport_size({"width": 1280, "height": 670})
                 scrub.fill("12")
                 check(page, 12, "scrub")
