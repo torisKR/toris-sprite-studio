@@ -102,12 +102,16 @@ def compare(page, studio):
 def run():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary")
+    parser.add_argument("--without-worker", action="store_true")
     parser.add_argument("--studio", type=Path, default=ROOT / "web" / "index.html")
     args = parser.parse_args()
     with sync_playwright() as runtime, closing(runtime.chromium.launch(executable_path=args.binary)) as browser:
         with closing(browser.new_page(viewport=dict(width=1024, height=760))) as page:
+            if args.without_worker:
+                page.add_init_script("window.Worker=undefined")
             compare(page, args.studio.resolve().as_uri())
-        print(f"PASS: Chromium {browser.version} · retained sheet blocks over-budget import; forgotten active sheet can be replaced.")
+        mode = "without worker" if args.without_worker else "with worker"
+        print(f"PASS: Chromium {browser.version} ({mode}) · retained sheet blocks over-budget import; forgotten active sheet can be replaced.")
 
 
 if __name__ == "__main__":
