@@ -225,8 +225,29 @@ function* pngSteps(bytes){
   }
   fail("PNG has a missing or truncated end chunk.");
 }
+async function checkSheetDecode(file,w,h){
+  // An HTML image can fire load for a PNG header even when its pixels are unusable.
+  // Validate a completed frame before changing either slot; keep HTML images for drawing.
+  let decoded,decoder,size;
+  try{
+    if(typeof createImageBitmap==="function"){
+      decoded=await createImageBitmap(file);
+      size=[decoded.width,decoded.height];
+    }else if(typeof ImageDecoder==="function"&&await ImageDecoder.isTypeSupported("image/png")){
+      decoder=new ImageDecoder({data:file.stream(),type:"image/png",preferAnimation:false});
+      const result=await decoder.decode({frameIndex:0,completeFramesOnly:true});
+      decoded=result.image;
+      if(!result.complete)fail("Incomplete PNG frame.");
+      size=[decoded.displayWidth,decoded.displayHeight];
+    }
+  }catch{fail("Could not decode this PNG. Re-export it as a static PNG and try again.");}
+  finally{decoded?.close();decoder?.close();}
+  if(size&&(size[0]!==w||size[1]!==h))fail("PNG dimensions changed during decode.");
+}
 async function readPng(f){
   const [w,h]=await inspectPngFile(f);
+  // In browsers without a strict pixel decoder, keep the existing HTML image fallback.
+  await checkSheetDecode(f,w,h);
   const url=URL.createObjectURL(f);try{const img=await imageLoad(url);if(img.naturalWidth!==w||img.naturalHeight!==h)fail("PNG dimensions changed during decode.");return img;}finally{URL.revokeObjectURL(url);}
 }
 function draw(canvas,img,r,size){
