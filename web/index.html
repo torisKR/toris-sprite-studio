@@ -823,6 +823,8 @@ $("reset").onclick=()=>loadDemo(true).catch(e=>announce(e.message));$("export").
 $("mode").onchange=modeChanged;$("import-form").onsubmit=applyImport;$("cancel").onclick=()=>$("importer").close();
 for(const k of ["png","json"])$(k).onchange=()=>{if(k==="png"&&$("png").files.length&&!$("json").files.length)$("mode").value="grid";modeChanged();};
 $("grid-toggle").onclick=()=>{const off=$("compare").classList.toggle("nogrid");$("grid-toggle").setAttribute("aria-pressed",String(!off));$("grid-toggle").textContent=off?"▦ Grid off":"▦ Grid on";};
+// Native Enter clicks on keydown; a held key must not toggle playback repeatedly.
+$("play").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.repeat)e.preventDefault();});
 $("play").onclick=togglePlay;$("scrub").oninput=()=>move(Number($("scrub").value)-1);
 for(const [id,delta] of [["prev",-1],["next",1]])$(id).onclick=e=>{focusTransportFromTrack(e.currentTarget);move(state.frame+delta);};
 $("tracks").addEventListener("focusin",()=>{if(state.playing)pause();});
@@ -832,7 +834,8 @@ for(const k of ["fps","target"])$(k).oninput=()=>{
   state[k]=n;pause();$("budget-error").textContent=["fps","target"].some(id=>$(id).getAttribute("aria-invalid")==="true")?"Last valid settings are active.":"";renderAll({preserveTimelinePan:true});
 };
 document.addEventListener("keydown",e=>{if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||$("importer").open||$("gallery").open||$("frame-editor").open||$("shot-pack").open||$("wipe").open||!state.assets[0]||e.target.closest("input,select,textarea,button,a,dialog,[contenteditable=true]"))return;
-  if(["ArrowLeft","ArrowRight"," "].includes(e.key)){e.preventDefault();if(e.key===" ")togglePlay();else move(state.frame+(e.key==="ArrowLeft"?-1:1));}
+  if(e.key===" "){e.preventDefault();if(!e.repeat)togglePlay();}
+  else if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();move(state.frame+(e.key==="ArrowLeft"?-1:1));}
 });
 document.addEventListener("visibilitychange",()=>{if(document.hidden)pause();});
 const pageSize=24,catalogLimits={files:20000,readBytes:256*1024*1024,entries:20000};

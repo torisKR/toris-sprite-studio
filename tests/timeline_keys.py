@@ -28,6 +28,39 @@ def run():
             play = page.locator("#play")
             counter = page.locator("#counter")
 
+            # One physical play/pause press is one toggle, regardless of key repeat.
+            # Native Space on a focused button still activates on release, not keydown.
+            def hold(key, during, released):
+                states = []
+                for _ in range(4):
+                    page.keyboard.down(key)
+                    states.append(play.get_attribute("aria-pressed") == "true")
+                page.keyboard.up(key)
+                assert states == [during] * 4, (key, states)
+                expect(play).to_have_attribute("aria-pressed", str(released).lower())
+
+            outside = page.get_by_role("heading", name="Sprite comparison")
+            outside.click()
+            hold("Space", True, True)
+            expect(counter).not_to_have_text("1 / 12")
+            hold("Space", False, False)
+            page.get_by_role("button", name="Previous frame").click()
+            page.keyboard.press("Tab")
+            expect(play).to_be_focused()
+            hold("Enter", True, True)
+            hold("Enter", False, False)
+            hold("Space", False, True)
+            hold("Space", True, False)
+
+            # Unlike a toggle, holding a frame-step key should keep advancing.
+            scrub.fill("1")
+            outside.click()
+            for key, positions in [("ArrowRight", [2, 3, 4, 5]), ("ArrowLeft", [4, 3, 2, 1])]:
+                for pos in positions:
+                    page.keyboard.down(key)
+                    expect(scrub).to_have_value(str(pos))
+                page.keyboard.up(key)
+
             # The built-in B sheet has 16 real cells (8 x 2). Reconfigure it through
             # the importer to exercise a real pose on both sides of a track page.
             page.get_by_role("button", name="Import or configure revision sheet").click()
@@ -207,7 +240,7 @@ def run():
             assert not errors, errors
             assert not any(url.startswith(("https:", "http:", "ws:", "wss:")) for url in requests), requests
             page.close()
-        print(f"PASS: Chromium {browser.version}, both widths: timeline focus during playback, linked selection, real and missing frames, 12/13, bounds, 4,096 slots, Tab exit, native slider and Space, offline.")
+        print(f"PASS: Chromium {browser.version}, both widths: held transport keys, timeline focus during playback, linked selection, real and missing frames, 12/13, bounds, 4,096 slots, Tab exit, native slider and Space, offline.")
         browser.close()
 
 
