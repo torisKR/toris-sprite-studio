@@ -815,7 +815,11 @@ $("frame-download").onclick=()=>{
 
 function exportPlan(){
   const plan={format:"sprite-studio-plan",version:1,fps:state.fps,target_frames:state.target,target_seconds:state.target/state.fps,
-    assets:keys.map((k,i)=>{const a=state.assets[i],c=clip(i);return {side:k,state:a.key,file:a.name,sheet_path:a.sheetPath,manifest_path:a.manifestPath,width:a.img.naturalWidth,height:a.img.naturalHeight,layout:a.raw?"sprite-gen":"grid",frames:c.rects.length,missing:Math.max(0,state.target-c.rects.length),source_fps:c.fps,source_loop:c.loop,seconds:c.rects.length/state.fps};})};
+    assets:keys.map((k,i)=>{
+      const a=state.assets[i],c=clip(i);
+      // Blank Used cells means the whole grid. Report its effective count, not a null input.
+      const grid=a.grid?{columns:a.grid.c,rows:a.grid.r,used_cells:c.rects.length}:undefined;
+      return {side:k,state:a.key,file:a.name,sheet_path:a.sheetPath,manifest_path:a.manifestPath,width:a.img.naturalWidth,height:a.img.naturalHeight,layout:a.raw?"sprite-gen":"grid",grid,frames:c.rects.length,missing:Math.max(0,state.target-c.rects.length),source_fps:c.fps,source_loop:c.loop,seconds:c.rects.length/state.fps};})};
   const url=URL.createObjectURL(new Blob([JSON.stringify(plan,null,2)+"\n"],{type:"application/json"}));const a=element("a",{href:url,download:"sprite-studio-plan.json"});a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);announce("Plan exported without image data; relative paths are included if known.");
 }
 $("load-a").onclick=()=>useShelf(0);$("load-b").onclick=()=>useShelf(1);$("forget").onclick=()=>{shelf=shelf.filter(a=>a.id!==Number($("shelf-asset").value));renderShelf();announce("Removed from shelf only. Active slots and original files are unchanged.");};
