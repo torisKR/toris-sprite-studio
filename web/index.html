@@ -445,12 +445,25 @@ function revealTrackFrame(){
   if(box.left<left)timelineRail.scrollLeft+=Math.floor(box.left-left);
   else if(box.right>right)timelineRail.scrollLeft+=Math.ceil(box.right-right);
 }
+// A wide-to-narrow resize can round-trip before ResizeObserver delivers a
+// different size. Remember the width of an explicit playhead reveal and
+// recheck it once before painting; don't undo manual panning at the same width.
+let pendingReveal=0;
+function revealTrackFrameOnMove(){
+  revealTrackFrame();
+  const width=timelineRail.clientWidth;
+  cancelAnimationFrame(pendingReveal);
+  pendingReveal=requestAnimationFrame(()=>{
+    pendingReveal=0;
+    if(timelineRail.clientWidth!==width)revealTrackFrame();
+  });
+}
 if(typeof ResizeObserver==="function")new ResizeObserver(revealTrackFrame).observe(timelineRail);
 else window.addEventListener("resize",revealTrackFrame);
 function renderFrame(revealSelection=false){
   // Rebuilding the track buttons also clears their marks, not the playhead.
   const playheadMoved=markedFrame!==state.frame;
-  renderTracks();if(revealSelection||playheadMoved)revealTrackFrame();
+  renderTracks();if(revealSelection||playheadMoved)revealTrackFrameOnMove();
   keys.forEach((k,i)=>{const c=clip(i),r=c.rects[state.frame],cv=$("cv-"+k);cv.hidden=!r;$("no-"+k).hidden=!!r;
     const edit=$("edit-"+k);if(edit.disabled===!!r)edit.disabled=!r;
     const asset=state.assets[i],previous=lastStageFrame.get(cv);
