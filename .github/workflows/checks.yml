@@ -51,6 +51,10 @@ jobs:
         run: |
           python tests/timeline_keys.py
           python tests/plan_grid.py
+      - name: Check catalog paging and debounced keyboard focus
+        run: |
+          python tests/catalog_pager.py --studio web/index.html
+          python tests/catalog_pager.py --studio web/index.html --without-worker
       - name: Check PNG color-profile round trips and sheet decoding
         run: |
           python tests/frame_icc_roundtrip.py

@@ -1017,6 +1017,10 @@ function queuePreview(task){
   if(!previewing){previewing=true;requestAnimationFrame(()=>paintCatalogPreviews());}
 }
 function renderCatalog(){
+  // A debounced search or completed scan can rebuild a keyboard-focused result.
+  // Restore focus to the same entry when visible, or to the new selection/search.
+  const active=document.activeElement;
+  const focusedEntry=$("gallery").open?[...visibleButtons].find(([,button])=>button===active)?.[0]:null;
   const key=++catalogRender;catalogObserver?.disconnect();previewQueue=[];visibleButtons.clear();
   const items=$("catalog-items");items.replaceChildren();
   const rows=catalogView();renderCatalogSummary(rows);
@@ -1057,6 +1061,7 @@ function renderCatalog(){
   }
   if(!listed.length){items.append(element("p",{class:"sub"},catalog.active?"Scanning your selected files.":"No entries match the current filters."));}
   renderInspector(selectedEntry);
+  if(focusedEntry)(visibleButtons.get(focusedEntry)||visibleButtons.get(selectedEntry)||$("catalog-search")).focus();
 }
 function selectCatalog(entry){
   if(!entry||entry===selectedEntry)return;
