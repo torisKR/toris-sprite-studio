@@ -165,10 +165,10 @@ function manifestClips(m,w,h){
     result.set(name,{rects,fps:meta.fps??null,loop:meta.loop??true});
   }return result;
 }
-function remember(asset){
+function remember(asset,replacingSlot=-1){
   if(shelf.length>=16)fail("The session shelf holds 16 sheets. Remove a shelf entry to make room.");
-  // Count unique decoded images, including still-active slots. Never evict a user's sheet silently.
-  const images=new Set([...shelf.map(a=>a.img),...state.assets.filter(Boolean).map(a=>a.img),asset.img]);
+  // Count unique retained images, including other active slots. Never evict a user's sheet silently.
+  const images=new Set([...shelf.map(a=>a.img),...state.assets.filter((a,i)=>a&&i!==replacingSlot).map(a=>a.img),asset.img]);
   if([...images].reduce((sum,img)=>sum+img.naturalWidth*img.naturalHeight,0)>33554432)fail("Session image budget reached (32 megapixels). Remove unused sheets and replace unneeded active slots.");
   asset.id=nextId++;shelf.push({...asset});return asset;
 }
@@ -585,7 +585,7 @@ async function applyImport(event){
       grid={c:Number($("cols").value),r:Number($("rows").value),n:$("used").value===""?null:Number($("used").value)};
       clips=gridClips(img.naturalWidth,img.naturalHeight,grid.c,grid.r,grid.n);
     }
-    const next={img,name,clips,raw,grid,source:file??prev.source,...paths,key:clips.has(prev.key)?prev.key:clips.keys().next().value};remember(next);
+    const next={img,name,clips,raw,grid,source:file??prev.source,...paths,key:clips.has(prev.key)?prev.key:clips.keys().next().value};remember(next,i);
     state.assets[i]=next;renderShelf(next.id);state.isDemo=false;
     state.frame=0;adoptFps(i);buildCards();renderAll();$("importer").close();
     if(importReturnId)$(importReturnId)?.focus({preventScroll:true});
