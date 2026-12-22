@@ -161,6 +161,9 @@ pub fn png_size<R: Read>(reader: R) -> Result<(u32, u32)> {
         return Err("not a PNG file".into());
     }
     let mut wh = None;
+    let mut color_type = 0;
+    let mut bit_depth = 0;
+    let mut palette_seen = false;
     let mut idat = false;
     let mut idat_done = false;
     let mut idat_bytes = 0u64;
@@ -186,7 +189,25 @@ pub fn png_size<R: Read>(reader: R) -> Result<(u32, u32)> {
         if matches!(tag, b"acTL" | b"fcTL" | b"fdAT") {
             return Err("animated PNG is not a static sheet; export frames or a sheet".into());
         }
+        if tag == b"PLTE" {
+            // PNG requires a single palette before image data for indexed color,
+            // permits a suggested palette for truecolor, and forbids it for greyscale.
+            if palette_seen || idat || matches!(color_type, 0 | 4) {
+                return Err("unexpected or misplaced PNG palette (PLTE)".into());
+            }
+            if size == 0
+                || size % 3 != 0
+                || size / 3 > 256
+                || (color_type == 3 && size / 3 > (1usize << bit_depth))
+            {
+                return Err("invalid PNG palette (PLTE) size".into());
+            }
+            palette_seen = true;
+        }
         if tag == b"IDAT" {
+            if color_type == 3 && !palette_seen {
+                return Err("indexed-color PNG missing palette (PLTE) before IDAT".into());
+            }
             if idat_done {
                 return Err("nonconsecutive IDAT".into());
             }
@@ -222,6 +243,8 @@ pub fn png_size<R: Read>(reader: R) -> Result<(u32, u32)> {
                 {
                     return Err("invalid PNG dimensions or header fields".into());
                 }
+                color_type = buf[9];
+                bit_depth = buf[8];
                 wh = Some((w, h));
             }
         }

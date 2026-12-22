@@ -202,3 +202,88 @@ fn inspect_padding_advice_keeps_its_own_option_and_suppression() {
     assert!(ok(&explicit).contains("\"warnings\":[]"));
     assert!(ok(&["inspect", A, "--json"]).contains("\"warnings\":[]"));
 }
+
+fn png_chunk(out: &mut Vec<u8>, tag: &[u8; 4], data: &[u8]) {
+    out.extend((data.len() as u32).to_be_bytes());
+    out.extend(tag);
+    out.extend(data);
+    let mut crc = !0u32;
+    for byte in tag.iter().chain(data) {
+        crc ^= u32::from(*byte);
+        for _ in 0..8 {
+            crc = if crc & 1 == 1 {
+                (crc >> 1) ^ 0xedb88320
+            } else {
+                crc >> 1
+            };
+        }
+    }
+    out.extend((!crc).to_be_bytes());
+}
+
+fn palette_png(color: u8, depth: u8, palettes: &[&[u8]], late: bool) -> Vec<u8> {
+    let mut png = b"\x89PNG\r\n\x1a\n".to_vec();
+    png_chunk(
+        &mut png,
+        b"IHDR",
+        &[0, 0, 0, 2, 0, 0, 0, 1, depth, color, 0, 0, 0],
+    );
+    if !late {
+        for palette in palettes {
+            png_chunk(&mut png, b"PLTE", palette);
+        }
+    }
+    // zlib of [0, 0b01000000]: no filter, two one-bit pixels, indexes 0 and 1.
+    png_chunk(&mut png, b"IDAT", &[120, 156, 99, 112, 0, 0, 0, 66, 0, 65]);
+    if late {
+        for palette in palettes {
+            png_chunk(&mut png, b"PLTE", palette);
+        }
+    }
+    png_chunk(&mut png, b"IEND", &[]);
+    png
+}
+
+#[test]
+fn indexed_png_requires_one_valid_palette_before_data() {
+    let d = Scratch::new();
+    let p = d.0.join("indexed.png");
+    let path = p.to_str().unwrap();
+    let palette: &[u8] = &[0, 0, 0, 255, 255, 255];
+    let good = palette_png(3, 1, &[palette], false);
+    fs::write(&p, &good).unwrap();
+    let report = ok(&["inspect", path, "--cols", "2", "--json"]);
+    assert!(report.contains("\"frames\":2"));
+    assert!(report.contains("\"cell_width\":1"));
+    assert_eq!(fs::read(&p).unwrap(), good);
+
+    for bad in [
+        palette_png(3, 1, &[], false),
+        palette_png(3, 1, &[palette], true),
+        palette_png(3, 1, &[palette, palette], false),
+        palette_png(3, 1, &[&[]], false),
+        palette_png(3, 1, &[&[0, 0, 0, 1]], false),
+        palette_png(3, 1, &[&[0; 9]], false),
+        palette_png(3, 8, &[&[0; 771]], false),
+        palette_png(0, 1, &[palette], false),
+        palette_png(4, 8, &[palette], false),
+    ] {
+        fs::write(&p, &bad).unwrap();
+        assert!(err(&["inspect", path]).contains("PLTE"));
+        assert!(err(&["inspect", d.path()]).contains("indexed.png"));
+        let error = err(&["compare", A, path]);
+        assert!(error.contains("second input") && error.contains("PLTE"));
+        assert_eq!(fs::read(&p).unwrap(), bad);
+    }
+    fs::write(&p, palette_png(0, 1, &[], false)).unwrap();
+    ok(&["inspect", path]); // legitimate grayscale needs no palette
+
+    // Insert a suggested palette into the original truecolor demo without altering its IDAT.
+    let mut rgb = fs::read(A).unwrap();
+    assert!(matches!(rgb[25], 2 | 6));
+    let mut optional = Vec::new();
+    png_chunk(&mut optional, b"PLTE", palette);
+    rgb.splice(33..33, optional);
+    fs::write(&p, rgb).unwrap();
+    ok(&["inspect", path]);
+}
