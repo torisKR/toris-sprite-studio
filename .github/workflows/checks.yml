@@ -43,7 +43,9 @@ jobs:
       - name: Smoke test without worker
         run: python tests/ui_smoke.py --without-worker
       - name: Check session image budget on slot replacement
-        run: python tests/session_image_budget.py
+        run: |
+          python tests/session_image_budget.py
+          python tests/session_image_budget.py --without-worker
       - name: Check timeline and clip alignment
         run: |
           python tests/timeline_follow.py
