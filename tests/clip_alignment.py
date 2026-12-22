@@ -67,6 +67,30 @@ def check(page):
     ca, cb = page.locator("#clip-a"), page.locator("#clip-b")
     fa, fb = put(page, "a", A, 31), put(page, "b", B, 183)
     assert common.locator("option:not(:disabled)").all_text_contents() == ["walk", "idle", "달빛", LONG]
+    if page.viewport_size["width"] == 320:
+        rail = page.locator("#tracks")
+
+        def first_frames_visible():
+            return rail.evaluate("""r => {
+                const bounds = r.getBoundingClientRect();
+                const first = [...r.querySelectorAll('.thumb.selected[data-index="0"]')];
+                return first.length === 2 && first.every(b => {
+                    const box = b.getBoundingClientRect();
+                    const label = b.parentElement.firstElementChild.getBoundingClientRect();
+                    return box.left >= label.right - 1 && box.right <= bounds.right + 1;
+                });
+            }""")
+
+        for selector, name in ((ca, "idle"), (common, "달빛")):
+            selector.focus()
+            rail.evaluate("r => r.scrollLeft = r.scrollWidth")
+            expect(page.locator("#counter")).to_have_text("1 / 12")
+            assert not first_frames_visible(), "the test must pan frame 1 out of view"
+            selector.select_option(name)
+            expect(page.locator("#counter")).to_have_text("1 / 12")
+            expect(selector).to_be_focused()
+            assert first_frames_visible(), f"new clip {name} did not reveal frame 1"
+
     ca.select_option("A only"); cb.select_option("B only")
     expect(common).to_have_value("")
     expect(note).to_contain_text("Different clips"); expect(note).to_contain_text("A only"); expect(note).to_contain_text("B only")

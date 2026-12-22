@@ -86,9 +86,42 @@ def run(args):
                 check(page, 12, "scrub")
                 # Let a paused reviewer pan away. Following resumes on the next move.
                 rail = page.locator("#tracks")
+                def settled_pan():
+                    return rail.evaluate("r => new Promise(done => requestAnimationFrame("
+                                         "() => requestAnimationFrame(() => done(r.scrollLeft))))")
+
                 rail.evaluate("r => r.scrollLeft=0")
-                page.evaluate("() => new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))")
-                assert rail.evaluate("r => r.scrollLeft") == 0
+                assert settled_pan() == 0
+
+                # Settings and a role swap rebuild the rail without moving the
+                # playhead. Preserve a paused manual pan, including a nonzero one.
+                page.locator("#fps").fill("13")
+                expect(page.locator("#counter")).to_have_text("12 / 25")
+                after_fps = settled_pan()
+                assert after_fps == 0, f"FPS edit moved the paused rail from 0 to {after_fps}"
+
+                rail.evaluate("r => r.scrollLeft=37")
+                page.locator("#target").fill("24")
+                expect(page.locator("#counter")).to_have_text("12 / 25")
+                assert settled_pan() == 37, "target edit moved the paused rail"
+
+                swap = page.locator("#swap-sides")
+                swap.click()
+                expect(page.locator("#meta-a")).to_contain_text("25 frames")
+                expect(page.locator("#counter")).to_have_text("12 / 25")
+                assert settled_pan() == 37, "swap moved the paused rail"
+                swap.click()
+                expect(page.locator("#meta-b")).to_contain_text("25 frames")
+                assert settled_pan() == 37, "swap back moved the paused rail"
+
+                # A responsive resize explicitly re-reveals the same frame.
+                for resized in (390, 320):
+                    page.set_viewport_size({"width": resized, "height": 670})
+                    page.wait_for_function("() => (" + MEASURE + ")().cols.every(c => c.shown)")
+                    check(page, 12, "swap-sides")
+                rail.evaluate("r => r.scrollLeft=37")
+
+                scrub.focus()
                 scrub.fill("11")
                 check(page, 11, "scrub")
 
