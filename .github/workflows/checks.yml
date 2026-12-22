@@ -36,7 +36,7 @@ jobs:
           python-version: '3.12'
       - name: Install Playwright Chromium
         run: |
-          python -m pip install playwright==1.62.0
+          python -m pip install playwright==1.62.0 Pillow==13.0.0
           python -m playwright install --with-deps --only-shell chromium
       - name: Smoke test with worker
         run: python tests/ui_smoke.py
@@ -47,3 +47,7 @@ jobs:
           python tests/timeline_follow.py
           python tests/clip_alignment.py
           python tests/clip_alignment.py --without-worker
+      - name: Check PNG color-profile round trips and sheet decoding
+        run: |
+          python tests/frame_icc_roundtrip.py
+          python tests/png_sheet_decode.py
