@@ -47,6 +47,10 @@ jobs:
           python tests/timeline_follow.py
           python tests/clip_alignment.py
           python tests/clip_alignment.py --without-worker
+      - name: Check held playback keys and plan grid exports
+        run: |
+          python tests/timeline_keys.py
+          python tests/plan_grid.py
       - name: Check PNG color-profile round trips and sheet decoding
         run: |
           python tests/frame_icc_roundtrip.py
