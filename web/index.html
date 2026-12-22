@@ -426,8 +426,10 @@ function revealTrackFrame(){
 }
 if(typeof ResizeObserver==="function")new ResizeObserver(revealTrackFrame).observe(timelineRail);
 else window.addEventListener("resize",revealTrackFrame);
-function renderFrame(){
-  renderTracks();if(markedFrame!==state.frame)revealTrackFrame();
+function renderFrame(revealSelection=false){
+  // Rebuilding the track buttons also clears their marks, not the playhead.
+  const playheadMoved=markedFrame!==state.frame;
+  renderTracks();if(revealSelection||playheadMoved)revealTrackFrame();
   keys.forEach((k,i)=>{const c=clip(i),r=c.rects[state.frame],cv=$("cv-"+k);cv.hidden=!r;$("no-"+k).hidden=!!r;
     const edit=$("edit-"+k);if(edit.disabled===!!r)edit.disabled=!r;
     const asset=state.assets[i],previous=lastStageFrame.get(cv);
@@ -445,7 +447,7 @@ function renderFrame(){
   }
   $("scrub").value=state.frame+1;$("counter").textContent=(state.frame+1)+" / "+end();
 }
-function renderAll(){
+function renderAll({preserveTimelinePan=false}={}){
   $("wipe-open").disabled=false;
   const a=clip(0).rects.length,b=clip(1).rects.length,t=state.target;
   state.frame=Math.min(state.frame,end()-1);$("scrub").max=end();$("study").textContent=state.isDemo?"DEMO  /  LANTERN FOX":"LOCAL  /  IMPORTED STUDY";
@@ -454,7 +456,7 @@ function renderAll(){
   $("coverage").textContent=(b>=t?100:Math.min(99,Math.round(b/t*100)))+"%";$("meter").style.width=(Math.min(b,t)/t*100)+"%";
   $("balance").textContent=b<t?(t-b)+" more "+(t-b===1?"frame":"frames")+" to reach the target.":b===t?"All target frames are covered.":(b-t)+" source "+(b-t===1?"frame extends":"frames extend")+" beyond target.";
   $("loop-sec").textContent=seconds(t);$("a-sec").textContent=seconds(a);$("b-sec").textContent=seconds(b);
-  state.page=-1;renderFrame();
+  state.page=-1;renderFrame(!preserveTimelinePan);
 }
 function pause(){state.playing=false;cancelAnimationFrame(state.raf);$("play").textContent="▶ Play";$("play").setAttribute("aria-pressed","false");}
 function move(f){pause();state.frame=Math.max(0,Math.min(f,end()-1));renderFrame();}
@@ -483,7 +485,7 @@ swapSides.onclick=()=>{
   [state.assets[0],state.assets[1]]=[state.assets[1],state.assets[0]];
   // The end is max(target,A length,B length), so the same absolute frame is still in range.
   // Do not adopt a source FPS or reset the playhead when reversing the two roles.
-  buildCards();renderAll();
+  buildCards();renderAll({preserveTimelinePan:true});
   announce("A and B swapped. Review settings and frame position are unchanged.");
 };
 let demoLoading=false;
@@ -782,7 +784,7 @@ $("tracks").addEventListener("focusin",()=>{if(state.playing)pause();});
 for(const k of ["fps","target"])$(k).oninput=()=>{
   const max=k==="fps"?120:4096,n=Number($(k).value);$(k).setAttribute("aria-invalid",String(!integer(n,1,max)));
   if(!integer(n,1,max)){$("budget-error").textContent=(k==="fps"?"Playback rate":"Target length")+" must be a whole number from 1 to "+max+". Last valid settings are active.";return;}
-  state[k]=n;pause();$("budget-error").textContent=["fps","target"].some(id=>$(id).getAttribute("aria-invalid")==="true")?"Last valid settings are active.":"";renderAll();
+  state[k]=n;pause();$("budget-error").textContent=["fps","target"].some(id=>$(id).getAttribute("aria-invalid")==="true")?"Last valid settings are active.":"";renderAll({preserveTimelinePan:true});
 };
 document.addEventListener("keydown",e=>{if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||$("importer").open||$("gallery").open||$("frame-editor").open||$("shot-pack").open||$("wipe").open||!state.assets[0]||e.target.closest("input,select,textarea,button,a,dialog,[contenteditable=true]"))return;
   if(["ArrowLeft","ArrowRight"," "].includes(e.key)){e.preventDefault();if(e.key===" ")togglePlay();else move(state.frame+(e.key==="ArrowLeft"?-1:1));}
