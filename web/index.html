@@ -625,7 +625,7 @@ function closeFrameEditor(){
 }
 function openFrameEditor(i){
   const asset=state.assets[i],index=state.frame,rect=clip(i).rects[index];if(!rect)return;
-  pause();closeFrameEditor();frameEdit={asset,index,rect,blob:null};
+  pause();closeFrameEditor();frameEdit={asset,index,rect,side:i,blob:null};
   $("frame-context").textContent=keys[i].toUpperCase()+" · "+asset.name+" · "+asset.key+" · frame "+(index+1)+" · "+rect.w+" × "+rect.h+" px at ("+rect.x+", "+rect.y+")";
   draw($("frame-original"),asset.img,rect,136);
   let reason="";
@@ -648,13 +648,14 @@ function makeFrameWorker(){
   try{return new Worker(url);}finally{URL.revokeObjectURL(url);}
 }
 function safeFrameName(text,limit=28){return Array.from(text.replace(/[^\p{L}\p{N}._-]+/gu,"_")).slice(0,limit).join("")||"sprite";}
-function frameDownloadName({asset,index},edited=false){
+function foldFrameName(name){return name.normalize().toLowerCase().toUpperCase().normalize();}
+function buildFrameName(asset,index,edited,role=""){
   const names=[...asset.clips.keys()],label=safeFrameName(asset.key);
-  const fold=name=>name.normalize().toLowerCase().toUpperCase().normalize(),target=fold(label);
-  const ambiguous=names.some(key=>key!==asset.key&&fold(safeFrameName(key))===target);
+  const target=foldFrameName(label);
+  const ambiguous=names.some(key=>key!==asset.key&&foldFrameName(safeFrameName(key))===target);
   // A literal ~ cannot appear in a sanitized label; the manifest position distinguishes collisions.
   const clip=ambiguous?label+"~"+(names.indexOf(asset.key)+1):label;
-  const tail="."+clip+".frame-"+(index+1)+(edited?".edited.png":".png");
+  const tail="."+clip+".frame-"+(index+1)+role+(edited?".edited.png":".png");
   const raw=asset.name.replace(/\.png$/i,""),sheet=safeFrameName(raw||(edited?"sheet":"sprite"),edited?Infinity:28);
   // Fit a portable byte budget without cutting the clip, or a revision tag at the end of the sheet name.
   const utf8=new TextEncoder(),bytes=s=>utf8.encode(s).length,room=255-bytes(tail);
@@ -663,6 +664,14 @@ function frameDownloadName({asset,index},edited=false){
   const reverse=s=>Array.from(s).reverse().join("");
   const left=take(sheet,Math.floor((room-1)/2)),right=reverse(take(reverse(sheet),room-1-bytes(left)));
   return left+"~"+right+tail;
+}
+function frameDownloadName({asset,index,side},edited=false){
+  const name=buildFrameName(asset,index,edited),peer=state.assets[1-side];
+  // Compare the actual portable names, after clip disambiguation and shortening.
+  // Label only ambiguous exports; directory paths never enter PNG filenames.
+  if(peer?.clips.get(peer.key)?.rects[index]&&foldFrameName(name)===foldFrameName(buildFrameName(peer,index,edited)))
+    return buildFrameName(asset,index,edited,"."+keys[side].toUpperCase());
+  return name;
 }
 function prepareOriginal(){
   const edit=frameEdit,button=$("frame-prepare"),link=$("frame-original-download"),status=$("frame-extract-status");
