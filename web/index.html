@@ -1081,7 +1081,15 @@ $("gallery").addEventListener("close",()=>{catalogObserver?.disconnect();preview
 $("gallery-folder").onchange=e=>scanFolder(e.target.files);
 $("catalog-search").oninput=()=>{clearTimeout(filterTimer);filterTimer=setTimeout(()=>{catalog.page=0;renderCatalog();},120);};
 $("catalog-filter").oninput=()=>{clearTimeout(filterTimer);catalog.page=0;renderCatalog();};
-$("catalog-prev").onclick=()=>{catalog.page--;renderCatalog();};$("catalog-next").onclick=()=>{catalog.page++;renderCatalog();};
+for(const [id,step] of [["catalog-prev",-1],["catalog-next",1]]){
+  $(id).onclick=e=>{
+    const pager=e.currentTarget,fromKeyboard=e.detail===0&&document.activeElement===pager;
+    catalog.page+=step;renderCatalog();
+    // At an endpoint the focused pager disables itself. Resume on the selected
+    // clip; keep a usable pager focused for repeated paging and leave mouse clicks alone.
+    if(fromKeyboard&&pager.disabled)visibleButtons.get(selectedEntry)?.focus();
+  };
+}
 
 // Orientation-neutral dimensions. See the user-facing source links; rules are a
 // snapshot, not a query against a store. Changing profiles never touches files.
