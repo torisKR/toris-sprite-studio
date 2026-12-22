@@ -584,6 +584,28 @@ function frameCodecWorker(){
     }
     return {w,h,idat,chunks,color};
   }
+  const sameBytes=(a,b)=>a.length===b.length&&a.every((value,i)=>value===b[i]);
+  async function iccPayload(chunk){
+    // PNG iCCP's label and deflate encoding are not part of the embedded color profile.
+    const bad="Cannot read the embedded ICC profile. Keep the source sheet’s color profile when saving the frame.";
+    const end=chunk.subarray(0,80).indexOf(0);
+    if(end<1||chunk[end+1]!==0||end+2>=chunk.length)fail(bad);
+    const name=chunk.subarray(0,end);
+    if(name.some((c,i)=>c<32||(c>126&&c<161)||(c===32&&(!i||i===end-1||name[i-1]===32))))fail(bad);
+    const reader=new Blob([chunk.subarray(end+2)]).stream().pipeThrough(new DecompressionStream("deflate")).getReader();
+    const parts=[];let length=0;
+    try{for(;;){
+      let packet;try{packet=await reader.read();}catch{fail(bad);}
+      if(packet.done)break;
+      length+=packet.value.length;
+      if(length>4*1024*1024){await reader.cancel();fail("Re-encoded ICC profiles must be at most 4 MiB uncompressed. Keep the original profile encoding for larger profiles.");}
+      parts.push(packet.value);
+    }}finally{reader.releaseLock();}
+    const bytes=new Uint8Array(await new Blob(parts).arrayBuffer());
+    // Structural guard for the alternate-encoding path, not a color-space conversion.
+    if(length<132||new DataView(bytes.buffer).getUint32(0)!==length||String.fromCharCode(...bytes.subarray(36,40))!=="acsp")fail(bad);
+    return bytes;
+  }
   function paeth(a,b,c){const p=a+b-c,x=Math.abs(p-a),y=Math.abs(p-b),z=Math.abs(p-c);return x<=y&&x<=z?a:y<=z?b:c;}
   async function pixels(png){
     const stride=1+png.w*4,rows=new Uint8Array(stride*png.h);
@@ -640,7 +662,9 @@ function frameCodecWorker(){
       const pose=await unpack(candidate,"The candidate");
       if(r.w!==pose.w||r.h!==pose.h)fail("The PNG dimensions no longer match the selected frame.");
       for(const key of profiles){const a=sheet.color.get(key),b=pose.color.get(key);
-        if(a?.length!==b?.length||a?.some((v,i)=>v!==b[i]))fail("The PNG color profiles differ. Export the frame with the same color settings as the sheet.");}
+        if(a===b||(a&&b&&sameBytes(a,b)))continue;
+        if(key==="iCCP"&&a&&b&&sameBytes(await iccPayload(a),await iccPayload(b)))continue;
+        fail("The PNG color profiles differ. Export the frame with the same color settings as the sheet.");}
       const dest=await pixels(sheet),src=await pixels(pose),n=pose.w*4;
       for(let y=0;y<pose.h;y++){
         const begin=y*(1+n)+1,offset=(r.y+y)*(1+sheet.w*4)+1+r.x*4;
