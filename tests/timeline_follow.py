@@ -99,6 +99,25 @@ def run(args):
                 page.wait_for_function("() => {const s=(" + MEASURE + ")();"
                                        "return s.cols.length===2 && s.cols.every(c=>c.shown)}")
                 check(page, 12, "scrub")
+
+                # An explicit selection followed by a manual pan in the same
+                # rendering interval must not be corrected at unchanged width.
+                page.evaluate("""() => {
+                    const rail = document.querySelector('#tracks');
+                    const scrub = document.querySelector('#scrub');
+                    scrub.value = '11';
+                    scrub.dispatchEvent(new Event('input', {bubbles: true}));
+                    rail.scrollLeft = 0;
+                }""")
+                stable_pan = page.locator("#tracks").evaluate(
+                    "r => new Promise(done => requestAnimationFrame("
+                    "() => requestAnimationFrame(() => done(r.scrollLeft))))"
+                )
+                assert stable_pan == 0, stable_pan
+                expect(page.locator("#counter")).to_have_text("11 / 25")
+                assert page.evaluate("document.activeElement.id") == "scrub"
+                scrub.fill("10")
+                check(page, 10, "scrub")
                 scrub.fill("11")
                 check(page, 11, "scrub")
 
