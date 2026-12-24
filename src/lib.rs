@@ -189,6 +189,15 @@ pub fn png_size<R: Read>(reader: R) -> Result<(u32, u32)> {
         if matches!(tag, b"acTL" | b"fcTL" | b"fdAT") {
             return Err("animated PNG is not a static sheet; export frames or a sheet".into());
         }
+        // Unrecognized critical chunks may change how image data must be
+        // interpreted. Do not report such a container as a supported sheet.
+        // Ancillary chunks remain accepted subject to size/order/CRC checks.
+        if tag[0].is_ascii_uppercase() && !matches!(tag, b"IHDR" | b"PLTE" | b"IDAT" | b"IEND") {
+            return Err(format!(
+                "unsupported critical PNG chunk {}; re-export as a static PNG",
+                String::from_utf8_lossy(tag)
+            ));
+        }
         if tag == b"PLTE" {
             // PNG requires a single palette before image data for indexed color,
             // permits a suggested palette for truecolor, and forbids it for greyscale.
