@@ -221,6 +221,78 @@ fn png_chunk(out: &mut Vec<u8>, tag: &[u8; 4], data: &[u8]) {
     out.extend((!crc).to_be_bytes());
 }
 
+// Insert a correctly framed, CRC-valid chunk into a real PNG without
+// changing its dimensions or IDAT. The CLI is still not a decoder.
+fn with_chunk_before(source: &[u8], before: &[u8; 4], tag: &[u8; 4]) -> Vec<u8> {
+    let mut offset = 8;
+    while &source[offset + 4..offset + 8] != before {
+        let length = u32::from_be_bytes(source[offset..offset + 4].try_into().unwrap()) as usize;
+        offset += length + 12;
+    }
+    let mut png = source[..offset].to_vec();
+    png_chunk(&mut png, tag, b"private extension data");
+    png.extend_from_slice(&source[offset..]);
+    png
+}
+
+#[test]
+fn rejects_unknown_critical_chunks_without_rejecting_unknown_ancillary_metadata() {
+    let d = Scratch::new();
+    let p = d.0.join("extension.png");
+    let path = p.to_str().unwrap();
+    let source = fs::read(A).unwrap();
+    let baseline = ok(&["inspect", A, "--cols", "6", "--json"]);
+
+    // Test both public/private names, before and after image data. Only
+    // the first byte's ancillary bit determines the unknown-chunk policy.
+    for before in [b"IDAT", b"IEND"] {
+        for tag in [b"QzQX", b"QZQX"] {
+            let bad = with_chunk_before(&source, before, tag);
+            fs::write(&p, &bad).unwrap();
+            let expected = format!(
+                "unsupported critical PNG chunk {}",
+                std::str::from_utf8(tag).unwrap()
+            );
+            for args in [
+                vec!["inspect", path, "--json"],
+                vec!["inspect", d.path(), "--json"],
+                vec!["compare", A, path, "--json"],
+                vec!["compare", path, A, "--json"],
+            ] {
+                let o = run(&args);
+                assert_eq!(o.status.code(), Some(2), "{args:?}");
+                assert!(o.stdout.is_empty(), "{args:?}");
+                let error = String::from_utf8(o.stderr).unwrap();
+                assert!(error.contains(&expected), "{error}");
+                if args[1] == d.path() {
+                    assert!(error.contains("extension.png"), "{error}");
+                } else if args[0] == "compare" {
+                    assert!(
+                        error.contains(if args[1] == A {
+                            "second input"
+                        } else {
+                            "first input"
+                        }),
+                        "{error}"
+                    );
+                }
+                assert_eq!(fs::read(&p).unwrap(), bad);
+            }
+        }
+
+        // Unknown ancillary chunks may be public/private or safe/unsafe to
+        // copy. This read-only inspector keeps all of those compatible.
+        for tag in [b"qzQX", b"qZQX", b"qzQx", b"qZQx"] {
+            let good = with_chunk_before(&source, before, tag);
+            fs::write(&p, &good).unwrap();
+            assert_eq!(ok(&["inspect", path, "--cols", "6", "--json"]), baseline);
+            assert!(ok(&["inspect", d.path(), "--json"]).contains("\"frames\":1"));
+            assert!(ok(&["compare", A, path, "--json"]).contains("\"frame_delta\":0"));
+            assert_eq!(fs::read(&p).unwrap(), good);
+        }
+    }
+}
+
 fn palette_png(color: u8, depth: u8, palettes: &[&[u8]], late: bool) -> Vec<u8> {
     let mut png = b"\x89PNG\r\n\x1a\n".to_vec();
     png_chunk(
