@@ -46,6 +46,8 @@ jobs:
         run: |
           python tests/session_image_budget.py
           python tests/session_image_budget.py --without-worker
+          python tests/demo_image_budget.py
+          python tests/demo_image_budget.py --without-worker
       - name: Check timeline and clip alignment
         run: |
           python tests/timeline_follow.py
