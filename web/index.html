@@ -165,11 +165,15 @@ function manifestClips(m,w,h){
     result.set(name,{rects,fps:meta.fps??null,loop:meta.loop??true});
   }return result;
 }
+function checkRetainedImages(assets,message){
+  // Count unique decoded images on the shelf and in the proposed active slots.
+  // Reused shelf images count once; replaced, unshelved slots no longer count.
+  const images=new Set([...shelf,...assets].filter(Boolean).map(a=>a.img));
+  if([...images].reduce((sum,img)=>sum+img.naturalWidth*img.naturalHeight,0)>33554432)fail(message);
+}
 function remember(asset,replacingSlot=-1){
   if(shelf.length>=16)fail("The session shelf holds 16 sheets. Remove a shelf entry to make room.");
-  // Count unique retained images, including other active slots. Never evict a user's sheet silently.
-  const images=new Set([...shelf.map(a=>a.img),...state.assets.filter((a,i)=>a&&i!==replacingSlot).map(a=>a.img),asset.img]);
-  if([...images].reduce((sum,img)=>sum+img.naturalWidth*img.naturalHeight,0)>33554432)fail("Session image budget reached (32 megapixels). Remove unused sheets and replace unneeded active slots.");
+  checkRetainedImages([...state.assets.filter((_,i)=>i!==replacingSlot),asset],"Session image budget reached (32 megapixels). Remove unused sheets and replace unneeded active slots.");
   asset.id=nextId++;shelf.push({...asset});return asset;
 }
 function renderShelf(id){
@@ -528,6 +532,7 @@ async function loadDemo(notify){
   demoLoading=true;swapSides.disabled=true;
   try{
     pause();const list=await Promise.all(keys.map(async k=>{const found=shelf.find(a=>a.demo===k);if(found)return {...found,key:"walk"};const d=DEMO[k],img=await imageLoad(d.png);return {name:d.m.game_input,img,source:d.png,raw:d.m,clips:manifestClips(d.m,img.naturalWidth,img.naturalHeight),key:"walk",grid:null,demo:k};}));
+    checkRetainedImages(list,"Loading the demo would exceed the session image budget (32 megapixels). Remove unused shelf entries and try again.");
     if(!notify)for(const a of list)remember(a);renderShelf();
     state.assets=list;state.frame=0;state.target=12;state.fps=12;state.isDemo=true;$("fps").value=12;$("target").value=12;$("budget-error").textContent="";for(const k of ["fps","target"])$(k).setAttribute("aria-invalid","false");buildCards();renderAll();if(notify)announce("Original Lantern Fox demo loaded.");
   }finally{demoLoading=false;swapSides.disabled=!state.assets.every(Boolean);}
@@ -1141,8 +1146,7 @@ async function activateCatalog(entry,i){
     const raw=entry.manifest?await readJson(entry.manifest):null,img=await readPng(entry.png);
     if(!current())return;
     const asset={name:entry.png.name,img,source:entry.png,raw,sheetPath:entry.sheetPath,manifestPath:entry.path,clips:raw?manifestClips(raw,img.naturalWidth,img.naturalHeight):gridClips(img.naturalWidth,img.naturalHeight,1,1,1),key:entry.name??"grid",grid:raw?null:{c:1,r:1,n:1}};
-    const others=new Set([...shelf.map(x=>x.img),state.assets[1-i].img,img]);
-    if([...others].reduce((sum,v)=>sum+v.naturalWidth*v.naturalHeight,0)>33554432)fail("The decoded image budget is full. Remove unused shelf entries and try again.");
+    checkRetainedImages([state.assets[1-i],asset],"The decoded image budget is full. Remove unused shelf entries and try again.");
     pause();state.assets[i]=asset;state.isDemo=false;state.frame=0;adoptFps(i);buildCards();renderAll();$("gallery").close();announce(entry.name+" opened in "+keys[i].toUpperCase()+".");
   }catch(e){if(current())$("catalog-action-error").textContent=e.message;}
   finally{activated=false;refreshAssignmentState();}
